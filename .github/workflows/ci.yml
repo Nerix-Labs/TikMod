@@ -33,7 +33,7 @@ jobs:
           print("updates.json:", len(u["releases"]), "releases; remote.json ok")
           EOF
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: |
