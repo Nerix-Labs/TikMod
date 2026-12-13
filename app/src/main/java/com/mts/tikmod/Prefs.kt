@@ -109,6 +109,7 @@ object Prefs {
     const val KEY_LIVE_HISTORY_JSON = "live_history_json"         // the list itself (not exported)
     const val KEY_APP_LANGUAGE = "key_app_language"             // "system" or a language tag (see L.LANGUAGES)
     const val KEY_AUTO_UPDATE_CHECK = "key_auto_update_check"
+    const val KEY_UPDATE_CHANNEL = "key_update_channel"         // beta (every release) | stable (no betas)
     const val KEY_LIVE_MAX_PARALLEL = "key_live_max_parallel"   // 0 = unlimited
     const val KEY_LIVE_CAPTIONS = "key_live_captions"           // translated captions over LIVE streams
     const val KEY_CAPTION_SOURCE = "key_caption_source"         // spoken language: "auto" or a tag (en-US…)
@@ -145,7 +146,18 @@ object Prefs {
     const val KEY_HIDE_SHORT = "key_hide_short"                 // feed: hide videos under N seconds (0=off)
     const val KEY_HIDE_LONG = "key_hide_long"                   // feed: hide videos over N seconds (0=off)
     const val KEY_FORCE_SEEKBAR = "key_force_seekbar"
-    const val KEY_DISABLE_AUTO_PAUSE = "key_disable_auto_pause"
+    const val KEY_DISABLE_AUTO_PAUSE = "key_disable_auto_pause"   // legacy (4.10 and before; never worked on 48.x)
+    const val KEY_BACKGROUND_PLAY = "key_background_play"       // keep playing when TikTok leaves the screen
+    const val KEY_DL_WIFI_ONLY = "key_dl_wifi_only"             // downloads wait for an unmetered network
+    const val KEY_DL_POST_DATE = "key_dl_post_date"             // saved files dated by when they were posted
+    const val KEY_BLOCK_CLIPBOARD = "key_block_clipboard"       // TikTok can't read the clipboard (pasting still works)
+    const val KEY_BLOCK_LOCATION = "key_block_location"
+    const val KEY_BLOCK_CONTACTS = "key_block_contacts"
+    const val KEY_CLEAN_LINKS = "key_clean_links"               // tracking parameters off shared / copied links
+    const val KEY_SKIP_SEEN = "key_skip_seen"                   // feed: drop posts seen in an earlier session
+    const val KEY_LIVE_AUDIO_ONLY = "key_live_audio_only"       // LIVE recordings saved as audio (M4A)
+    const val KEY_WEEKLY_REPORT = "key_weekly_report"           // a notification with the week in TikTok
+    const val KEY_FEED_LANGS = "key_feed_langs"                 // feed: caption scripts to keep (empty = all)
     const val KEY_BLOCK_LIVE_GIFTS = "key_block_live_gifts"
 
     // "Stop the addiction" (Focus mode): what the For You feed may show, and when (see focus/Focus.kt)
@@ -248,6 +260,17 @@ object Prefs {
         KEY_HIDE_LONG to "0",
         KEY_FORCE_SEEKBAR to true,
         KEY_DISABLE_AUTO_PAUSE to true,
+        KEY_BACKGROUND_PLAY to false,
+        KEY_DL_WIFI_ONLY to false,
+        KEY_DL_POST_DATE to true,
+        KEY_BLOCK_CLIPBOARD to true,
+        KEY_BLOCK_LOCATION to false,
+        KEY_BLOCK_CONTACTS to true,
+        KEY_CLEAN_LINKS to true,
+        KEY_SKIP_SEEN to false,
+        KEY_LIVE_AUDIO_ONLY to false,
+        KEY_WEEKLY_REPORT to true,
+        KEY_FEED_LANGS to "",
         KEY_BLOCK_LIVE_GIFTS to true,
         KEY_FOCUS_ON to false,
         KEY_FOCUS_SCHEDULE to false,
@@ -293,6 +316,7 @@ object Prefs {
         KEY_AUTO_LIVE_QUALITY to "origin",
         KEY_LIVE_MAX_PARALLEL to "0",
         KEY_AUTO_UPDATE_CHECK to true,
+        KEY_UPDATE_CHANNEL to "beta",
         KEY_APP_LANGUAGE to "system",
         KEY_LIVE_HISTORY to true,
         KEY_HIDE_VIEWS to false,
@@ -685,8 +709,7 @@ object Prefs {
     fun forceRestartTikTok(context: Context) {
         runCatching {
             val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-            am?.killBackgroundProcesses("com.zhiliaoapp.musically")
-            am?.killBackgroundProcesses("com.ss.android.ugc.trill")
+            com.mts.tikmod.utils.TikTokApps.ALL.forEach { am?.killBackgroundProcesses(it) }
         }
     }
 

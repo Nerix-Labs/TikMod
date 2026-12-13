@@ -53,6 +53,8 @@ object Resolver {
     }
 
     const val MISSING = "MISSING"
+    /** Bumped when entries written by an older TikMod can't be trusted any more (2: entries are now verified). */
+    private const val CACHE_VERSION = 2
 
     /** One line per target, sorted; targets that were not found are marked. */
     fun summary(): String = results.toSortedMap().entries.joinToString("\n") { (k, v) ->
@@ -61,28 +63,46 @@ object Resolver {
 
     // ------------------------------------------------------------------ public API
 
-    /** A class: cached → known names → DexKit [search] (returns a class name). */
-    fun findClass(key: String, cl: ClassLoader, known: List<String>, search: (DexKitBridge) -> String?): Class<*>? {
+    /**
+     * A class: cached → remote hint → known names → DexKit [search] (returns a class name).
+     *
+     * Obfuscated names get reused: a name that was the IM message model in one TikTok build can be a lambda in the
+     * next (48.1.4 did exactly that to X.0CmB). So every candidate, wherever it came from, must pass [accept] — the
+     * target's structure — before it's used; a stale cache entry or known name that fails is dropped and the search
+     * runs instead.
+     */
+    fun findClass(
+        key: String, cl: ClassLoader, known: List<String>,
+        accept: (Class<*>) -> Boolean = { true }, search: (DexKitBridge) -> String?
+    ): Class<*>? {
+        fun ok(c: Class<*>?) = c != null && runCatching { accept(c) }.getOrDefault(false)
         if (!forceSearch) {
-            cached(key)?.let { name -> load(name, cl)?.let { note(key, "cache", name); return it } }
-            for (name in known) load(name, cl)?.let { remember(key, name); note(key, "known", name); return it }
+            cached(key)?.let { name -> load(name, cl)?.takeIf { ok(it) }?.let { note(key, "cache", name); return it } ?: forget(key, name) }
+            for (name in hints(key)) load(name, cl)?.takeIf { ok(it) }?.let { remember(key, name); note(key, "remote", name); return it }
+            for (name in known) load(name, cl)?.takeIf { ok(it) }?.let { remember(key, name); note(key, "known", name); return it }
         }
-        val found = runSearch(key) { bs -> bs.firstNotNullOfOrNull { b -> runCatching { search(b) }.getOrNull() } }
-            ?: return null.also { note(key, MISSING, "") }
+        val found = runSearch(key) { bs ->
+            bs.firstNotNullOfOrNull { b -> runCatching { search(b) }.getOrNull()?.takeIf { n -> ok(load(n, cl)) } }
+        } ?: return null.also { note(key, MISSING, "") }
         return load(found, cl)?.also { remember(key, found); note(key, "structure", found); XLog.log("Resolver: [$key] found by structure -> $found") }
             ?: null.also { note(key, MISSING, found) }
     }
 
     /** Like [findClass] for targets that can legitimately be several classes (all of them are returned). */
-    fun findClasses(key: String, cl: ClassLoader, known: List<String>, search: (DexKitBridge) -> List<String>): List<Class<*>> {
+    fun findClasses(
+        key: String, cl: ClassLoader, known: List<String>,
+        accept: (Class<*>) -> Boolean = { true }, search: (DexKitBridge) -> List<String>
+    ): List<Class<*>> {
+        fun ok(c: Class<*>) = runCatching { accept(c) }.getOrDefault(false)
         if (!forceSearch) {
-            cached(key)?.split(',')?.mapNotNull { load(it, cl) }?.takeIf { it.isNotEmpty() }?.let { note(key, "cache", it.joinToString(",") { c -> c.name }); return it }
-            known.mapNotNull { load(it, cl) }.takeIf { it.isNotEmpty() }?.let { found ->
+            cached(key)?.split(',')?.mapNotNull { load(it, cl) }?.filter { ok(it) }?.takeIf { it.isNotEmpty() }
+                ?.let { note(key, "cache", it.joinToString(",") { c -> c.name }); return it }
+            (hints(key) + known).distinct().mapNotNull { load(it, cl) }.filter { ok(it) }.takeIf { it.isNotEmpty() }?.let { found ->
                 remember(key, found.joinToString(",") { it.name }); note(key, "known", found.joinToString(",") { it.name }); return found
             }
         }
         val names = runSearch(key) { bs -> bs.flatMap { b -> runCatching { search(b) }.getOrDefault(emptyList()) } }.orEmpty()
-        val classes = names.distinct().mapNotNull { load(it, cl) }
+        val classes = names.distinct().mapNotNull { load(it, cl) }.filter { ok(it) }
         if (classes.isNotEmpty()) {
             remember(key, classes.joinToString(",") { it.name })
             note(key, "structure", classes.joinToString(",") { it.name })
@@ -100,7 +120,8 @@ object Resolver {
         accept: (Method) -> Boolean, search: (DexKitBridge) -> List<String>
     ): List<Method> {
         if (!forceSearch) {
-            cached(key)?.let { spec -> methodsOf(spec, cl, accept).takeIf { it.isNotEmpty() }?.let { note(key, "cache", spec); return it } }
+            cached(key)?.let { spec -> methodsOf(spec, cl, accept).takeIf { it.isNotEmpty() }?.let { note(key, "cache", spec); return it } ?: forget(key, spec) }
+            for (spec in hints(key)) methodsOf(spec, cl, accept).takeIf { it.isNotEmpty() }?.let { remember(key, spec); note(key, "remote", spec); return it }
             for ((cls, name) in known) {
                 val ms = load(cls, cl)?.declaredMethods?.filter { it.name == name && accept(it) }.orEmpty()
                 if (ms.isNotEmpty()) { remember(key, "$cls#$name"); note(key, "known", "$cls#$name"); return ms }
@@ -127,7 +148,21 @@ object Resolver {
 
     private fun methodsOf(spec: String, cl: ClassLoader, accept: (Method) -> Boolean): List<Method> {
         val (cls, name) = spec.split('#').let { it[0] to it.getOrNull(1).orEmpty() }
-        return load(cls, cl)?.declaredMethods?.filter { it.name == name && accept(it) }.orEmpty()
+        return load(cls, cl)?.declaredMethods?.filter { it.name == name && runCatching { accept(it) }.getOrDefault(false) }.orEmpty()
+    }
+
+    /** Candidates the remote config (remote.json) has for this TikTok build. */
+    private fun hints(key: String): List<String> =
+        runCatching { com.mts.tikmod.guard.Guard.remoteHints()[key] }.getOrNull().orEmpty()
+
+    /** A cached answer that no longer passes its check (shouldn't happen within one build, but never trust it). */
+    @Synchronized
+    private fun forget(key: String, value: String) {
+        XLog.log("Resolver: [$key] cached $value failed its check — searching again")
+        val json = cacheJson()
+        if (json.optString(key) != value) return
+        json.remove(key)
+        runCatching { cacheFile?.let { f -> f.writeText(json.toString()) } }
     }
 
     private fun load(name: String, cl: ClassLoader): Class<*>? = runCatching { XposedHelpers.findClassIfExists(name, cl) }.getOrNull()
@@ -170,8 +205,10 @@ object Resolver {
     @Synchronized
     private fun cacheJson(): JSONObject {
         cache?.let { return it }
+        // Valid for one TikTok build (its APK path changes on every update) and one cache format.
         val json = runCatching { JSONObject(cacheFile!!.readText()) }.getOrNull()
-            ?.takeIf { it.optString("_apk") == apkPath } ?: JSONObject().put("_apk", apkPath)
+            ?.takeIf { it.optString("_apk") == apkPath && it.optInt("_v") == CACHE_VERSION }
+            ?: JSONObject().put("_apk", apkPath).put("_v", CACHE_VERSION)
         cache = json
         return json
     }

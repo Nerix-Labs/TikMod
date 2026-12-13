@@ -42,7 +42,7 @@ object BugReport {
     fun build(ctx: Context): String = buildString {
         appendLine("TikMod ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
         appendLine("Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT}) • ${Build.MANUFACTURER} ${Build.MODEL}")
-        for (p in listOf("com.zhiliaoapp.musically", "com.ss.android.ugc.trill")) {
+        for (p in com.mts.tikmod.utils.TikTokApps.ALL) {
             runCatching { ctx.packageManager.getPackageInfo(p, 0) }.getOrNull()?.let { appendLine("$p ${it.versionName}") }
         }
         val ping = ctx.getSharedPreferences(Prefs.PREF_NAME, Context.MODE_PRIVATE).getLong("last_active_ping", 0L)

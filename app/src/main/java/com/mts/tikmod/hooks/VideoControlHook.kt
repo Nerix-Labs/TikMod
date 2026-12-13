@@ -8,7 +8,7 @@ import de.robv.android.xposed.XposedBridge
 import de.robv.android.xposed.XposedHelpers
 
 class VideoControlHook : BaseHook() {
-    override val name: String = "Video Control, SeekBar & Speed Control"
+    override val name: String = "Seek bar on every video"
 
     private companion object {
         const val AWEME = "com.ss.android.ugc.aweme.feed.model.Aweme"
@@ -33,16 +33,7 @@ class VideoControlHook : BaseHook() {
             // 1. Seek bar on every video (read live, so the switch applies without restarting TikTok).
             hookSeekbar(classLoader, context)
 
-            // 2. Playback Speed Hook
-            hookPlaybackSpeed(classLoader, context)
-
-            // 2b. Keep videos muted
-            hookMute(classLoader, context)
-
-            // 3. Prevent Auto-Pause when switching apps/background
-            if (Prefs.isDisableAutoPause(context)) {
-                hookAntiAutoPause(classLoader)
-            }
+            // Speed, mute and background playback live in PlayerHook (TikTok's native player layer).
         }
     }
 
@@ -83,48 +74,5 @@ class VideoControlHook : BaseHook() {
             }
         })
         XLog.log("VideoControlHook: always-visible seek bar on ${bar.name}")
-    }
-
-    private fun hookPlaybackSpeed(classLoader: ClassLoader, context: Context?) {
-        runCatching {
-            val playerEngineClass = XposedHelpers.findClassIfExists("com.ss.ttvideoengine.TTVideoEngine", classLoader)
-            if (playerEngineClass != null) {
-                hookAllMethodsSafely(playerEngineClass, "setSpeed", object : XC_MethodHook() {
-                    override fun beforeHookedMethod(param: MethodHookParam) {
-                        val customSpeedStr = Prefs.getPlaybackSpeed(context)
-                        val customSpeed = customSpeedStr.toFloatOrNull() ?: 1.0f
-                        if (customSpeed != 1.0f && param.args.isNotEmpty() && param.args[0] is Float) {
-                            param.args[0] = customSpeed
-                            XLog.log("VideoControlHook: Override player speed -> $customSpeed")
-                        }
-                    }
-                })
-            }
-        }
-    }
-
-    private fun hookMute(classLoader: ClassLoader, context: Context?) {
-        runCatching {
-            val engine = XposedHelpers.findClassIfExists("com.ss.ttvideoengine.TTVideoEngine", classLoader) ?: return
-            hookAllMethodsSafely(engine, "setIsMute", object : XC_MethodHook() {
-                override fun beforeHookedMethod(param: MethodHookParam) {
-                    if (Prefs.bool(context, Prefs.KEY_MUTE_DEFAULT) && param.args.isNotEmpty() && param.args[0] is Boolean) param.args[0] = true
-                }
-            })
-        }
-    }
-
-    private fun hookAntiAutoPause(classLoader: ClassLoader) {
-        runCatching {
-            val playerControllerClass = XposedHelpers.findClassIfExists("com.ss.android.ugc.aweme.video.VideoPlayerController", classLoader)
-            if (playerControllerClass != null) {
-                hookAllMethodsSafely(playerControllerClass, "pauseByBackground", object : XC_MethodHook() {
-                    override fun beforeHookedMethod(param: MethodHookParam) {
-                        param.result = null
-                        XLog.log("VideoControlHook: Intercepted pauseByBackground!")
-                    }
-                })
-            }
-        }
     }
 }

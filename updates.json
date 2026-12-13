@@ -1,12 +1,22 @@
 {
   "releases": [
     {
+      "version": "4.11.0",
+      "date": "2026-12-13",
+      "apk": "https://github.com/Nerix-Labs/TikMod/releases/download/v4.11.0/TikMod-4.11.0.apk",
+      "notes": "- Beta: please report problems from About > Report a bug\n- Crash guard: a feature that crashes a TikTok version switches itself off, comes back with the next update\n- Health page: what works on your TikTok version; a notification when an update stops something\n- Player rebuilt: speed, mute, background playback, auto-scroll, clean screen\n- TikTok's own Download button saves without a watermark; Wi-Fi only; files dated by post\n- Block TikTok from clipboard, location, contacts; clean links\n- Skip seen videos, caption language filter, LIVE audio only, widget, weekly report\n- Works on TikTok 48.1.4",
+      "size": 31468345,
+      "sha256": "fda327e57fd577b01ffd17bd2cbca0e48e00d266fa7504029a3bbc2f9ccccc8c",
+      "beta": true
+    },
+    {
       "version": "4.10.1",
       "date": "2026-11-23",
       "apk": "https://github.com/Nerix-Labs/TikMod/releases/download/v4.10.1/TikMod-4.10.1.apk",
-      "notes": "- HotFix: after an update TikTok kept the old TikMod (wrong texts in notifications, \\",
+      "notes": "- HotFix: after an update TikTok kept the old TikMod (wrong texts in notifications, \"No video found\"); now it restarts itself once\n- Works on TikTok 47.9.2",
       "size": 31279761,
-      "sha256": "dd2eadd4d20b1c0b0999e8cbe6c469366f108238e8a311d5331e628b58119cf8"
+      "sha256": "dd2eadd4d20b1c0b0999e8cbe6c469366f108238e8a311d5331e628b58119cf8",
+      "beta": false
     },
     {
       "version": "4.10.0",
@@ -14,7 +24,8 @@
       "apk": "https://github.com/Nerix-Labs/TikMod/releases/download/v4.10.0/TikMod-4.10.0.apk",
       "notes": "- Beta: please report problems from About > Report a bug\n- A whole new look in four themes (Neon, Studio, You, System); Stories get their own tab\n- Search every setting from Home and flip it right there; round shortcuts\n- Dynamic stop the addiction: always on, the feed calms down the longer you scroll\n- Home shows your day; watch history of every video you scroll to\n- Watch button and tap-to-open: recorded streams and followed channels open in TikTok\n- Story archive as a grid; a notification when a story is deleted; search in downloads\n- Works on TikTok 47.9.2",
       "size": 31275665,
-      "sha256": "7395b406120ae6e94d0538f6883561caf3ebc3064de88dac3510cb269737742d"
+      "sha256": "7395b406120ae6e94d0538f6883561caf3ebc3064de88dac3510cb269737742d",
+      "beta": true
     },
     {
       "version": "4.9.0",
@@ -22,77 +33,88 @@
       "apk": "https://github.com/Nerix-Labs/TikMod/releases/download/v4.9.0/TikMod-4.9.0.apk",
       "notes": "- Beta: please report problems from About > Report a bug\n- Stories: download without a watermark; an archive of every story you watch, deleted ones kept and marked 🗑\n- Auto-save the stories of chosen channels\n- Watch stories anonymously and hide your profile visits\n- Also includes 4.8.0: private accounts' LIVEs auto-recorded, stop each recording on its own, quality per channel, Report a bug\n- Works on TikTok 47.9.2",
       "size": 31120017,
-      "sha256": "6a5e54ff81204586588549bfaa85e74bdc44563b64a82cbbf6d9189d3a320128"
+      "sha256": "6a5e54ff81204586588549bfaa85e74bdc44563b64a82cbbf6d9189d3a320128",
+      "beta": true
     },
     {
       "version": "4.7.0",
       "date": "2026-11-20",
       "apk": "https://github.com/Nerix-Labs/TikMod/releases/download/v4.7.0/TikMod-4.7.0.apk",
       "size": 23665744,
-      "notes": "- Stop the addiction: choose how much of your feed shouldn't hook you (0-100%), at once or gradually; learns from what you watch\n- Ads inserted on the phone removed too\n- Progress bar on every video; no more robot checks in LIVE\n- Works on TikTok 47.9.2"
+      "notes": "- Stop the addiction: choose how much of your feed shouldn't hook you (0-100%), at once or gradually; learns from what you watch\n- Ads inserted on the phone removed too\n- Progress bar on every video; no more robot checks in LIVE\n- Works on TikTok 47.9.2",
+      "beta": false
     },
     {
       "version": "4.6.0",
       "date": "2026-11-19",
       "apk": "https://github.com/Nerix-Labs/TikMod/releases/download/v4.6.0/TikMod-4.6.0.apk",
       "size": 24232144,
-      "notes": "- The live chat burned into your LIVE recordings, timed like in TikTok\n- Gifts as banners, and their full-screen animations played in the video\n- One synced notification per recording; a stopped recording stays stopped"
+      "notes": "- The live chat burned into your LIVE recordings, timed like in TikTok\n- Gifts as banners, and their full-screen animations played in the video\n- One synced notification per recording; a stopped recording stays stopped",
+      "beta": false
     },
     {
       "version": "4.5.1",
       "date": "2026-11-19",
       "apk": "https://github.com/Nerix-Labs/TikMod/releases/download/v4.5.1/TikMod-4.5.1.apk",
       "size": 23206880,
-      "notes": "- Fixed: live chat recording saved nothing; now reliable, one transcript per stream in Download/TikMod"
+      "notes": "- Fixed: live chat recording saved nothing; now reliable, one transcript per stream in Download/TikMod",
+      "beta": false
     },
     {
       "version": "4.5.0",
       "date": "2026-11-19",
       "apk": "https://github.com/Nerix-Labs/TikMod/releases/download/v4.5.0/TikMod-4.5.0.apk",
       "size": 24173268,
-      "notes": "- 10 general updates: feed filters, playback speed, mute, keep screen on, no vibration, external links\n- Progress bar on every video (setting)\n- Also includes live captions with translation and live chat recording\n- Works on TikTok 47.9.1"
+      "notes": "- 10 general updates: feed filters, playback speed, mute, keep screen on, no vibration, external links\n- Progress bar on every video (setting)\n- Also includes live captions with translation and live chat recording\n- Works on TikTok 47.9.1",
+      "beta": false
     },
     {
       "version": "4.3.0",
       "date": "2026-11-18",
       "apk": "https://github.com/Nerix-Labs/TikMod/releases/download/v4.3.0/TikMod-4.3.0.apk",
       "size": 23983336,
-      "notes": "- Live captions with translation over any LIVE stream\n- Quick menu on the stream: languages, text size, transcript\n- LIVE history works now"
+      "notes": "- Live captions with translation over any LIVE stream\n- Quick menu on the stream: languages, text size, transcript\n- LIVE history works now",
+      "beta": false
     },
     {
       "version": "4.2.2",
       "date": "2026-11-18",
       "apk": "https://github.com/Nerix-Labs/TikMod/releases/download/v4.2.2/TikMod-4.2.2.apk",
       "size": 22967557,
-      "notes": "- Update checks no longer depend on GitHub's rate-limited API"
+      "notes": "- Update checks no longer depend on GitHub's rate-limited API",
+      "beta": false
     },
     {
       "version": "4.2.1",
       "date": "2026-11-18",
       "apk": "https://github.com/Nerix-Labs/TikMod/releases/download/v4.2.1/TikMod-4.2.1.apk",
       "size": 22965713,
-      "notes": "- Recordings continue into the same file after a restart\n- Fixed repeated human-verification prompts in LIVE and failing subscriptions"
+      "notes": "- Recordings continue into the same file after a restart\n- Fixed repeated human-verification prompts in LIVE and failing subscriptions",
+      "beta": false
     },
     {
       "version": "4.2.0",
       "date": "2026-11-18",
       "apk": "https://github.com/Nerix-Labs/TikMod/releases/download/v4.2.0/TikMod-4.2.0.apk",
       "size": 22959333,
-      "notes": "- LIVE history\n- \"Active now\" hidden at the HTTP layer\n- Optional: don't report views"
+      "notes": "- LIVE history\n- \"Active now\" hidden at the HTTP layer\n- Optional: don't report views",
+      "beta": false
     },
     {
       "version": "4.1.0",
       "date": "2026-11-18",
       "apk": "https://github.com/Nerix-Labs/TikMod/releases/download/v4.1.0/TikMod-4.1.0.apk",
       "size": 23586777,
-      "notes": "- 10 languages\n- Record now and parallel recordings\n- In-app updates"
+      "notes": "- 10 languages\n- Record now and parallel recordings\n- In-app updates",
+      "beta": false
     },
     {
       "version": "4.0.0",
       "date": "2026-11-17",
       "apk": "https://github.com/Nerix-Labs/TikMod/releases/download/v4.0.0/TikMod-4.0.0.apk",
       "size": 21831346,
-      "notes": "First public release"
+      "notes": "First public release",
+      "beta": false
     }
   ]
 }

@@ -65,13 +65,16 @@ class ChatPrivacyHook : BaseHook() {
                 }.distinct().takeIf { it.size in 1..2 }.orEmpty() // ambiguous → don't guess
             }
             newSenders.forEach { XposedBridge.hookMethod(it, senderHook(newPath = true)); found++ }
-            // Legacy sender: only by its known name (a structural match here would be too broad to be safe).
+            part("IM request sender", newSenders.isNotEmpty())
+            // Legacy WS/HTTP sender of 47.x, only by its known name and exact shape (a structural match here would be
+            // too broad to be safe). TikTok 48 sends everything through the sender above, so it isn't required.
             XposedHelpers.findClassIfExists(OLD_SENDER, classLoader)?.declaredMethods
-                ?.firstOrNull { it.name == OLD_METHOD && it.parameterTypes.size == 1 }
+                ?.firstOrNull { it.name == OLD_METHOD && it.parameterTypes.size == 1 && holdsRequest(it.parameterTypes[0]) && it.returnType == Void.TYPE }
                 ?.let { XposedBridge.hookMethod(it, senderHook(newPath = false)); found++ }
 
             // Typing: stop the timer that emits "typing…" events (belt and braces with cmd 411).
-            XposedHelpers.findClassIfExists(TYPING_TIMER, classLoader)?.let { cls ->
+            val timer = XposedHelpers.findClassIfExists(TYPING_TIMER, classLoader)
+            timer?.let { cls ->
                 cls.declaredMethods.filter { it.parameterTypes.contentEquals(arrayOf(String::class.java)) && it.returnType == Void.TYPE }
                     .forEach { m ->
                         XposedBridge.hookMethod(m, object : XC_MethodHook() {
@@ -82,8 +85,9 @@ class ChatPrivacyHook : BaseHook() {
                     }
                 found++
             }
-            status = status.copy(foundClass = "IM senders found: $found/3")
-            XLog.log("ChatPrivacy: hooked $found/3 choke points")
+            part("typing timer", timer != null)
+            status = status.copy(foundClass = "IM choke points: $found")
+            XLog.log("ChatPrivacy: hooked $found choke points")
         }
     }
 

@@ -49,6 +49,8 @@ private class Entry(
 
 private val ENTRIES = listOf(
     // Downloads
+    Entry(R.string.dl_wifi_only, R.string.dl_wifi_only_desc, Prefs.KEY_DL_WIFI_ONLY, "downloads", Icons.Rounded.Wifi, { Neon.Cyan }),
+    Entry(R.string.dl_post_date, R.string.dl_post_date_desc, Prefs.KEY_DL_POST_DATE, "downloads", Icons.Rounded.Event, { Neon.Amber }),
     Entry(R.string.dl_engine_toggle, R.string.dl_engine_toggle_desc, Prefs.KEY_REMOVE_WATERMARK, "downloads", Icons.Rounded.Download, { Neon.Cyan }) { c, v -> Prefs.setForceDownloadEnabled(c, v) },
     Entry(R.string.card_photos, R.string.card_photos_desc, Prefs.KEY_DOWNLOAD_PHOTOS, "downloads", Icons.Rounded.Collections, { Neon.Cyan }),
     Entry(R.string.card_jpeg, R.string.card_jpeg_desc, Prefs.KEY_IMAGES_AS_JPEG, "downloads", Icons.Rounded.Image, { Neon.Cyan }),
@@ -76,6 +78,10 @@ private val ENTRIES = listOf(
     Entry(R.string.chat_rec_toggle, R.string.chat_rec_toggle_desc, Prefs.KEY_RECORD_CHAT, "live", Icons.Rounded.Forum, { Neon.Pink }),
     Entry(R.string.chat_in_video, R.string.chat_in_video_desc, Prefs.KEY_CHAT_IN_VIDEO, "live", Icons.Rounded.Subtitles, { Neon.Pink }),
     // Chat
+    Entry(R.string.guard_clipboard, R.string.guard_clipboard_desc, Prefs.KEY_BLOCK_CLIPBOARD, "chat", Icons.Rounded.ContentPasteOff, { Neon.Lime }),
+    Entry(R.string.guard_location, R.string.guard_location_desc, Prefs.KEY_BLOCK_LOCATION, "chat", Icons.Rounded.LocationOff, { Neon.Lime }),
+    Entry(R.string.guard_contacts, R.string.guard_contacts_desc, Prefs.KEY_BLOCK_CONTACTS, "chat", Icons.Rounded.ContactPhone, { Neon.Lime }),
+    Entry(R.string.guard_clean_links, R.string.guard_clean_links_desc, Prefs.KEY_CLEAN_LINKS, "chat", Icons.Rounded.LinkOff, { Neon.Cyan }),
     Entry(R.string.chat_hide_typing, R.string.chat_hide_typing_desc, Prefs.KEY_DISABLE_TYPING_INDICATOR, "chat", Icons.Rounded.KeyboardHide, { Neon.Violet }),
     Entry(R.string.chat_hide_online, R.string.chat_hide_online_desc, Prefs.KEY_HIDE_ONLINE_STATUS, "chat", Icons.Rounded.WifiOff, { Neon.Violet }),
     Entry(R.string.chat_hide_views, R.string.chat_hide_views_desc, Prefs.KEY_HIDE_VIEWS, "chat", Icons.Rounded.PlayDisabled, { Neon.Violet }),
@@ -91,6 +97,11 @@ private val ENTRIES = listOf(
     Entry(R.string.feed_shop, R.string.feed_shop_desc, Prefs.KEY_HIDE_SHOP, "feed", Icons.Rounded.ShoppingBag, { Neon.Amber }),
     Entry(R.string.feed_seekbar, R.string.feed_seekbar_desc, Prefs.KEY_FORCE_SEEKBAR, "feed", Icons.Rounded.LinearScale, { Neon.Cyan }),
     Entry(R.string.feed_mute, R.string.feed_mute_desc, Prefs.KEY_MUTE_DEFAULT, "feed", Icons.Rounded.VolumeOff, { Neon.Cyan }),
+    Entry(R.string.feed_bg_play, R.string.feed_bg_play_desc, Prefs.KEY_BACKGROUND_PLAY, "feed", Icons.Rounded.Headphones, { Neon.Lime }),
+    Entry(R.string.feed_auto_scroll, R.string.feed_auto_scroll_desc, Prefs.KEY_AUTO_SCROLL, "feed", Icons.Rounded.KeyboardDoubleArrowDown, { Neon.Lime }),
+    Entry(R.string.feed_clean_screen, R.string.feed_clean_screen_desc, Prefs.KEY_PURE_MODE, "feed", Icons.Rounded.Fullscreen, { Neon.Cyan }),
+    Entry(R.string.live_audio_only, R.string.live_audio_only_desc, Prefs.KEY_LIVE_AUDIO_ONLY, "live", Icons.Rounded.Podcasts, { Neon.Violet }),
+    Entry(R.string.feed_skip_seen, R.string.feed_skip_seen_desc, Prefs.KEY_SKIP_SEEN, "feed", Icons.Rounded.VisibilityOff, { Neon.Amber }),
     Entry(R.string.feed_reposts, R.string.feed_reposts_desc, Prefs.KEY_HIDE_REPOSTS, "feed", Icons.Rounded.Repeat, { Neon.Amber }),
     Entry(R.string.focus_dyn_on, R.string.focus_dyn_desc, Prefs.KEY_FOCUS_DYNAMIC, "feed", Icons.Rounded.AutoGraph, { Neon.Lime }),
     Entry(R.string.focus_bedtime_screen, R.string.focus_bedtime_screen_desc, Prefs.KEY_BEDTIME_SCREEN, "focus", Icons.Rounded.Bedtime, { Neon.Violet }),

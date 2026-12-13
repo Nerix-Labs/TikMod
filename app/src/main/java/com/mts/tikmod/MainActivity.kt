@@ -132,6 +132,7 @@ private fun TikModApp(startTab: String?, onThemeChange: (String) -> Unit) {
         if (startTab == "focus") { screen = Screen.FEED; focusOpen = true }
         if (startTab == "stories") screen = Screen.STORIES
         if (startTab == "watch") { screen = Screen.DOWNLOADS; watchOpen = true }
+        if (startTab == "health") { screen = Screen.HOME; settingsOpen = true }
     }
     androidx.activity.compose.BackHandler(enabled = screen == Screen.FEED && focusOpen) { focusOpen = false }
     androidx.activity.compose.BackHandler(enabled = screen == Screen.DOWNLOADS && watchOpen) { watchOpen = false }
@@ -164,7 +165,7 @@ private fun TikModApp(startTab: String?, onThemeChange: (String) -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 when (s) {
-                    Screen.HOME -> if (settingsOpen) SettingsScreen({ settingsOpen = false }, onThemeChange) { showHistory = true }
+                    Screen.HOME -> if (settingsOpen) SettingsScreen({ settingsOpen = false }, onThemeChange, expandHealth = startTab == "health") { showHistory = true }
                     else HomeScreen(active, onNavigate = { screen = it }, onShowHistory = { showHistory = true },
                         onOpenWatch = { screen = Screen.DOWNLOADS; watchOpen = true }, onOpenSettings = { settingsOpen = true },
                         onGo = { tab ->
@@ -176,7 +177,7 @@ private fun TikModApp(startTab: String?, onThemeChange: (String) -> Unit) {
                                 "chat" -> screen = Screen.CHAT
                                 "feed" -> { focusOpen = false; screen = Screen.FEED }
                                 "focus" -> { focusOpen = true; screen = Screen.FEED }
-                                "home" -> settingsOpen = true
+                                "home", "health" -> settingsOpen = true
                             }
                         })
                     Screen.DOWNLOADS -> if (watchOpen) WatchHistoryScreen { watchOpen = false } else DownloadsScreen(onOpenWatch = { watchOpen = true })
@@ -316,7 +317,7 @@ internal fun openProfile(ctx: android.content.Context, handle: String) = openInT
 
 internal fun openInTikTok(ctx: android.content.Context, url: String) {
     val view = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    for (pkg in listOf("com.zhiliaoapp.musically", "com.ss.android.ugc.trill")) {
+    for (pkg in com.mts.tikmod.utils.TikTokApps.installed(ctx)) {
         if (runCatching { ctx.startActivity(Intent(view).setPackage(pkg)); true }.getOrDefault(false)) return
     }
     runCatching { ctx.startActivity(view) }
@@ -366,6 +367,7 @@ private fun HomeScreen(active: Boolean, onNavigate: (Screen) -> Unit, onShowHist
             Text(L.t(R.string.setup_steps), fontSize = 13.sp, lineHeight = 21.sp, modifier = Modifier.padding(horizontal = 10.dp))
         }
     }
+    Appear(1) { com.mts.tikmod.ui.HealthBanner { onGo("health") } }
     Appear(1) { BentoGrid(onGo) }
 }
 
@@ -382,13 +384,15 @@ private fun HeaderButton(icon: ImageVector, label: String, onClick: () -> Unit) 
 
 /** Settings page (gear on Home): language, look, management, tweaks, updates, about. */
 @Composable
-private fun SettingsScreen(onBack: () -> Unit, onThemeChange: (String) -> Unit, onShowHistory: () -> Unit) {
+private fun SettingsScreen(onBack: () -> Unit, onThemeChange: (String) -> Unit, expandHealth: Boolean = false, onShowHistory: () -> Unit) {
     Appear(0) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, L.t(R.string.action_back)) }
             Text(L.t(R.string.home_system), style = MaterialTheme.typography.headlineMedium)
         }
     }
+    Appear(1) { com.mts.tikmod.ui.HealthSection(initiallyExpanded = expandHealth) }
+    Appear(1) { com.mts.tikmod.ui.WeeklyReportSection() }
     Appear(1) { SystemSection(onThemeChange, onShowHistory) }
 }
 
@@ -561,6 +565,10 @@ private fun DownloadsScreen(onOpenWatch: () -> Unit) {
             TileRow {
                 SwitchTile(Icons.Rounded.Collections, L.t(R.string.card_photos), Prefs.KEY_DOWNLOAD_PHOTOS, Neon.Violet)
                 SwitchTile(Icons.Rounded.MusicNote, L.t(R.string.card_audio), Prefs.KEY_DOWNLOAD_AUDIO, Neon.Lime)
+            }
+            TileRow {
+                SwitchTile(Icons.Rounded.Wifi, L.t(R.string.dl_wifi_only), Prefs.KEY_DL_WIFI_ONLY, Neon.Cyan)
+                SwitchTile(Icons.Rounded.Event, L.t(R.string.dl_post_date), Prefs.KEY_DL_POST_DATE, Neon.Amber)
             }
         }
     }
@@ -772,6 +780,9 @@ private fun LiveScreen() {
             TileRow {
                 SwitchTile(Icons.Rounded.Forum, L.t(R.string.chat_rec_toggle), Prefs.KEY_RECORD_CHAT, Neon.Pink)
                 SwitchTile(Icons.Rounded.Subtitles, L.t(R.string.chat_in_video), Prefs.KEY_CHAT_IN_VIDEO, Neon.Cyan)
+            }
+            TileRow {
+                SwitchTile(Icons.Rounded.Podcasts, L.t(R.string.live_audio_only), Prefs.KEY_LIVE_AUDIO_ONLY, Neon.Violet, sub = L.t(R.string.live_audio_only_sub))
             }
         }
     }
@@ -1156,6 +1167,19 @@ private fun ChatScreen() {
         }
     }
     Appear(2) { Hint(L.t(R.string.chat_receipts_hint)) }
+    Appear(2) { SectionLabel(L.t(R.string.guard_section)) }
+    Appear(2) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            TileRow {
+                SwitchTile(Icons.Rounded.ContentPasteOff, L.t(R.string.guard_clipboard), Prefs.KEY_BLOCK_CLIPBOARD, Neon.Lime, sub = L.t(R.string.guard_clipboard_sub))
+                SwitchTile(Icons.Rounded.LocationOff, L.t(R.string.guard_location), Prefs.KEY_BLOCK_LOCATION, Neon.Lime, sub = L.t(R.string.guard_location_sub))
+            }
+            TileRow {
+                SwitchTile(Icons.Rounded.ContactPhone, L.t(R.string.guard_contacts), Prefs.KEY_BLOCK_CONTACTS, Neon.Lime, sub = L.t(R.string.guard_contacts_sub))
+                SwitchTile(Icons.Rounded.LinkOff, L.t(R.string.guard_clean_links), Prefs.KEY_CLEAN_LINKS, Neon.Cyan, sub = L.t(R.string.guard_clean_links_sub))
+            }
+        }
+    }
 }
 
 // ================================================================== FEED
@@ -1195,6 +1219,13 @@ private fun FeedScreen(onOpenFocus: () -> Unit) {
                 SwitchTile(Icons.Rounded.VolumeOff, L.t(R.string.feed_mute), Prefs.KEY_MUTE_DEFAULT, Neon.Violet)
                 SwitchTile(Icons.Rounded.Collections, L.t(R.string.card_photos), Prefs.KEY_HIDE_PHOTO_POSTS, Neon.Violet, sub = L.t(R.string.feed_photos_desc))
             }
+            TileRow {
+                SwitchTile(Icons.Rounded.Headphones, L.t(R.string.feed_bg_play), Prefs.KEY_BACKGROUND_PLAY, Neon.Lime, sub = L.t(R.string.feed_bg_play_sub))
+                SwitchTile(Icons.Rounded.KeyboardDoubleArrowDown, L.t(R.string.feed_auto_scroll), Prefs.KEY_AUTO_SCROLL, Neon.Lime, sub = L.t(R.string.feed_auto_scroll_sub))
+            }
+            TileRow {
+                SwitchTile(Icons.Rounded.Fullscreen, L.t(R.string.feed_clean_screen), Prefs.KEY_PURE_MODE, Neon.Cyan, sub = L.t(R.string.feed_clean_screen_sub))
+            }
         }
     }
     Appear(2) { SectionLabel(L.t(R.string.home_system)) }
@@ -1206,6 +1237,8 @@ private fun FeedScreen(onOpenFocus: () -> Unit) {
             ListEditor(L.t(R.string.feed_keywords), L.t(R.string.feed_keywords_hint), Prefs.KEY_FEED_KEYWORDS, Icons.Rounded.Tag)
             ListEditor(L.t(R.string.feed_creators), L.t(R.string.feed_creators_hint), Prefs.KEY_MUTED_CREATORS, Icons.Rounded.PersonOff)
             DurationFilter()
+            ToggleRow(L.t(R.string.feed_skip_seen), L.t(R.string.feed_skip_seen_desc), Prefs.KEY_SKIP_SEEN, Icons.Rounded.VisibilityOff, Neon.Amber)
+            com.mts.tikmod.ui.LanguageFilter()
             Hint(L.t(R.string.feed_filters_hint))
         }
     }

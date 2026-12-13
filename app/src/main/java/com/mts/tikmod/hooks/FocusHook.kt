@@ -46,7 +46,7 @@ class FocusHook : BaseHook() {
             status = status.copy(foundClass = "activity lifecycle")
             // Which post is on screen, and for how long: what FocusLearn learns from.
             val cell = de.robv.android.xposed.XposedHelpers.findClassIfExists("com.ss.android.ugc.aweme.feed.adapter.VideoViewCell", classLoader)
-            if (cell == null) { XLog.log("Focus: VideoViewCell not found (no learning)"); return@tryHook }
+            if (!part("feed cell (learning)", cell != null) || cell == null) { XLog.log("Focus: VideoViewCell not found (no learning)"); return@tryHook }
             hookAllMethodsSafely(cell, "onPageSelected", object : de.robv.android.xposed.XC_MethodHook() {
                 override fun afterHookedMethod(param: MethodHookParam) {
                     runCatching {

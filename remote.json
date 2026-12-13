@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "updated": "2026-12-13",
+  "about": "Per-TikTok-build knowledge for TikMod. Keys: a TikTok version code, a range 'from-to', or '*'. Hints are first guesses only: TikMod checks every name against the target's structure before using it. 'disable' leaves hooks out on builds known to break them. See app/src/main/java/com/mts/tikmod/guard/RemoteConfig.kt.",
+  "verified": [
+    { "code": 2024709020, "name": "47.9.2" },
+    { "code": 2024801040, "name": "48.1.4" }
+  ],
+  "hints": {
+    "2024801040": {
+      "im.message": ["X.0DaS"],
+      "im.sender.new": ["X.0CUl#LLF", "X.0CtD#LLF"]
+    }
+  },
+  "disable": {}
+}

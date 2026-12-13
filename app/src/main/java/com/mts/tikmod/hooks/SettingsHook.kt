@@ -41,7 +41,7 @@ class SettingsHook : BaseHook() {
 
     override fun apply(classLoader: ClassLoader, context: Context?) {
         // Nothing to hook: ModuleManager calls injectIntoActivity when a settings activity resumes.
-        status = status.copy(foundClass = "Activity listener")
+        tryHook { status = status.copy(foundClass = "Activity listener") }
     }
 
     fun injectIntoActivity(activity: Activity) {

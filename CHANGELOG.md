@@ -2,6 +2,48 @@
 
 All notable changes to TikMod. Versions follow [semantic versioning](https://semver.org).
 
+## 4.11.0 — 2026-12-13 (Beta)
+
+### Added
+- **Crash guard.** A feature that makes a TikTok version crash is switched off by itself after two crashes traced
+  to it, and comes back with the next TikTok or TikMod update (or "Give them another chance" in Health). When a
+  crash can't be traced, TikMod finds the cause in a few starts by turning features off in halves; when TikTok crashes
+  even with everything off, all features come back on and it says the crash isn't TikMod's. Swipe-aways and starts
+  in the background are never counted as crashes.
+- **Health page** (Settings, and a banner on Home when something needs attention): every feature on the TikTok
+  version in use, as Works / Partly / Not working / Off / Switched off, with the parts that are missing. A
+  notification when a TikTok update stops a feature. "Search again" clears the discovery cache and restarts TikTok.
+- **Remote config** (`remote.json` on main, checked with the update check): which TikTok builds are verified, first
+  guesses for obfuscated classes per build, and features to leave out on a build known to break them. Every guess
+  is checked against the class's structure before use.
+- **Player on TikTok's native engine** (`com.ss.ttm.player.TTPlayer`, whose JNI names don't change between
+  versions): default speed (TikTok's own menu still wins for its video), keep muted, **background playback** with a
+  notification to pause, **auto-scroll** to the next video when one ends, **clean screen** (video only).
+- **Downloads**: TikTok's own Download button goes through TikMod whenever watermark removal is on; **Wi-Fi only**
+  (downloads wait on mobile data); files dated by the day they were posted.
+- **What TikTok can read**: block the clipboard (pasting yourself still works), location and contacts; **clean
+  links** without tracking parameters when you copy or share.
+- **Feed**: skip videos seen in an earlier session; keep only the caption languages (scripts) you read.
+- **LIVE**: recordings as audio only (M4A).
+- **Home-screen widget** (today: videos, minutes, downloads) and a **weekly report** notification.
+- **Update channel**: everything (beta) or stable only.
+- TikTok Lite (`com.zhiliaoapp.musically.go`) is in the module scope (not tested).
+- CI on every push and pull request: unit tests, build, `updates.json` / `remote.json` validation.
+
+### Fixed
+- **Downloads came out with a watermark** when saved with TikTok's own Download button (#4).
+- The download card was missing on posts TikTok doesn't let you save (no "Download" row to anchor on).
+- **TikTok 48**: deleted messages (the message model moved), chat privacy (an old send path is gone), playback
+  speed, mute, auto-scroll, clean mode and no-auto-pause (their classes are gone): all work again.
+- A cached class from an older TikTok could be reused without checking; every cached or known class is now verified.
+- Health showed ✓ for features that hooked nothing; a feature now reports each part it found or missed.
+
+### Notes
+- Checked on a phone with TikTok 48.1.4: all 18 features report Works; speed, clean screen, auto-scroll, background
+  playback and its pause notification, the download card and TikTok's Download button routing were tried there.
+- Not done in this version: batch download of a whole profile, photo posts as video, a quick download button, LIVE
+  instant replay and new-video notifications, chat lock, A-B repeat and zoom.
+
 ## 4.10.1 — 2026-11-23 (HotFix)
 
 ### Fixed

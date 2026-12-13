@@ -46,13 +46,14 @@ class AntiRecallHook : BaseHook() {
         tryHook {
             // IM message model: obfuscated name changes per release, its getters keep their names.
             fun isModel(c: Class<*>) = c.declaredMethods.any { it.name == "isRecalled" } && c.declaredMethods.any { it.name == "getMsgId" }
-            val msgClass = com.mts.tikmod.discovery.Resolver.findClass("im.message", classLoader, listOf("X.0CmB")) { b ->
+            // Known: X.0CmB (47.7.3), X.0DaS (48.1.4). Each is checked: in 48.1.4 X.0CmB is an unrelated lambda.
+            val msgClass = com.mts.tikmod.discovery.Resolver.findClass("im.message", classLoader, listOf("X.0DaS", "X.0CmB"), accept = ::isModel) { b ->
                 b.findClass {
                     matcher { methods { add { name = "isRecalled" }; add { name = "getMsgId" }; add { name = "getMsgType" }; add { name = "getContent" } } }
                 }.map { it.name }.firstOrNull { n -> runCatching { isModel(classLoader.loadClass(n)) }.getOrDefault(false) }
-            }?.takeIf { isModel(it) }
+            }
             status = status.copy(foundClass = msgClass?.name ?: "message model not found")
-            if (msgClass == null) return@tryHook
+            if (!part("message model", msgClass != null) || msgClass == null) return@tryHook
             fun m(name: String) = msgClass.declaredMethods.firstOrNull { it.name == name && it.parameterTypes.isEmpty() }
             isRecalledMethod = m("isRecalled")
             DeletedBubble.install()

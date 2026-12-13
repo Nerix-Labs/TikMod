@@ -63,7 +63,7 @@ class LiveChatHook : BaseHook() {
             val cm = XposedHelpers.findClassIfExists("com.bytedance.android.livesdk.model.message.ChatMessage", classLoader)
             chatMessageClass = cm
             status = status.copy(foundClass = cm?.name ?: "ChatMessage not found")
-            if (cm == null) { XLog.log("LiveChat: ChatMessage class not found"); return@tryHook }
+            if (!part("chat message", cm != null) || cm == null) { XLog.log("LiveChat: ChatMessage class not found"); return@tryHook }
             val onRender = object : XC_MethodHook() {
                 override fun afterHookedMethod(param: MethodHookParam) { runCatching { onShown(param.thisObject) } }
             }
@@ -77,6 +77,8 @@ class LiveChatHook : BaseHook() {
                 }
                 for (m in listOf("supportDisplayText", "canText")) hooked += hookAllMethodsSafely(gm, m, onGift)
             }
+            part("chat render", hooked > 0)
+            part("gift message", giftMessageClass != null)
             XLog.log("LiveChat: hooked $hooked chat/gift render method(s)")
             hookGiftAssets(classLoader)
             hookLiveCaptcha(classLoader)

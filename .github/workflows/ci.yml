@@ -1,0 +1,56 @@
+name: CI
+
+# Every push and pull request: the app builds, the unit tests pass (crash guard, focus scoring, LIVE remuxer,
+# segmenter, updater…), and the files the installed apps read from main (updates.json, remote.json) are valid.
+on:
+  push:
+    branches: [ main, "release/**" ]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check updates.json and remote.json
+        run: |
+          python3 - <<'EOF'
+          import json, re, sys
+          u = json.load(open("updates.json"))
+          for r in u["releases"]:
+              assert re.fullmatch(r"\d+\.\d+\.\d+", r["version"]), r
+              assert r["apk"].startswith("https://"), r
+              if "sha256" in r: assert re.fullmatch(r"[0-9a-f]{64}", r["sha256"]), r["version"]
+          c = json.load(open("remote.json"))
+          assert c["schema"] >= 1
+          for key in list(c.get("hints", {})) + list(c.get("disable", {})):
+              assert key == "*" or re.fullmatch(r"\d+(-\d+)?", key), key
+          print("updates.json:", len(u["releases"]), "releases; remote.json ok")
+          EOF
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            25
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Unit tests
+        run: ./gradlew --no-daemon :app:testDebugUnitTest
+
+      - name: Build
+        run: ./gradlew --no-daemon :app:assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-reports
+          path: app/build/reports/tests/
+          if-no-files-found: ignore

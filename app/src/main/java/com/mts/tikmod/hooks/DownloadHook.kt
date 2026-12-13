@@ -25,8 +25,9 @@ class DownloadHook : BaseHook() {
             val videoClass = Discovery.findClass("Video", Fingerprints.VIDEO_CLASS, classLoader, context)
             status = status.copy(foundClass = videoClass?.name ?: "SharePackage")
 
-            hookSharePackages(classLoader)
-            hookLiveRooms(classLoader)
+            part("video model", videoClass != null)
+            part("share packages", hookSharePackages(classLoader) > 0)
+            part("LIVE room", hookLiveRooms(classLoader))
 
             // TikTok's own "Save video" reads getDownloadAddr (watermarked). Point it at a clean source.
             if (videoClass != null) {
@@ -48,7 +49,8 @@ class DownloadHook : BaseHook() {
         }
     }
 
-    private fun hookSharePackages(classLoader: ClassLoader) {
+    private fun hookSharePackages(classLoader: ClassLoader): Int {
+        var total = 0
         val awemePkgs = listOf(
             "com.ss.android.ugc.aweme.share.improve.pkg.AwemeSharePackage",
             "com.ss.android.ugc.aweme.share.improve.pkg.AwemePhotoDownloadSharePackage"
@@ -62,6 +64,7 @@ class DownloadHook : BaseHook() {
                     }
                 }).size
             }.getOrDefault(0)
+            total += count
             XLog.log("DownloadHook: hooked $count ctor(s) of ${clazz.simpleName}")
         }
 
@@ -74,11 +77,12 @@ class DownloadHook : BaseHook() {
                 })
             }
         }
+        return total
     }
 
-    private fun hookLiveRooms(classLoader: ClassLoader) {
-        val roomClass = XposedHelpers.findClassIfExists("com.bytedance.android.livesdkapi.depend.model.live.Room", classLoader) ?: return
-        hookAllMethodsSafely(roomClass, "getStreamUrl", object : XC_MethodHook() {
+    private fun hookLiveRooms(classLoader: ClassLoader): Boolean {
+        val roomClass = XposedHelpers.findClassIfExists("com.bytedance.android.livesdkapi.depend.model.live.Room", classLoader) ?: return false
+        return 0 < hookAllMethodsSafely(roomClass, "getStreamUrl", object : XC_MethodHook() {
             override fun afterHookedMethod(param: MethodHookParam) {
                 val result = param.result ?: return
                 MediaContext.onLiveRoom(param.thisObject, result)

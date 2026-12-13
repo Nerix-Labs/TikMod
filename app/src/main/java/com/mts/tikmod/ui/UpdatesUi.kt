@@ -182,6 +182,9 @@ fun UpdatesSection(onShowHistory: () -> Unit) {
         }
         Hairline()
         ToggleRow(L.t(R.string.update_auto), L.t(R.string.update_auto_desc), Prefs.KEY_AUTO_UPDATE_CHECK, Icons.Rounded.Autorenew, Neon.Cyan)
+        SegmentedPref(L.t(R.string.update_channel), Prefs.KEY_UPDATE_CHANNEL, listOf(
+            Opt("beta", L.t(R.string.update_channel_beta)), Opt("stable", L.t(R.string.update_channel_stable))
+        ), description = L.t(R.string.update_channel_desc))
     }
 }
 

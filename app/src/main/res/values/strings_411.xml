@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Health & crash guard -->
+    <string name="channel_health">Health</string>
+    <string name="channel_health_desc">When a TikTok update stops a feature, and what the crash guard did</string>
+    <string name="health_notif_title">TikTok updated to %1$s</string>
+    <string name="health_notif_text">These features couldn\'t adapt yet: %1$s. Everything else works; TikMod will catch up. Tap for details.</string>
+    <string name="guard_disabled_title">Switched off: %1$s</string>
+    <string name="guard_disabled_text">It made this TikTok version crash, so TikMod switched it off — everything else keeps working. It comes back by itself with the next TikTok or TikMod update.</string>
+    <string name="guard_safe_title">TikTok kept crashing — TikMod is finding the cause</string>
+    <string name="guard_safe_text">For the next few starts some features may be off while TikMod finds which one is responsible. Just keep using TikTok.</string>
+    <string name="guard_external_title">The crash isn\'t TikMod</string>
+    <string name="guard_external_text">TikTok crashes even with all of TikMod\'s features off, so they\'re all back on. Try clearing TikTok\'s cache or reinstalling it.</string>
+
+    <string name="health_title">Health</string>
+    <string name="health_sub">What works on your TikTok version</string>
+    <string name="health_tiktok">TikTok %1$s</string>
+    <string name="health_verified">Verified by Nerix Labs</string>
+    <string name="health_unverified">Not verified yet — TikMod adapts by itself</string>
+    <string name="health_all_ok">Everything works</string>
+    <string name="health_n_problems">%1$d need attention</string>
+    <string name="health_none">No report yet — open TikTok once.</string>
+    <string name="health_state_ok">Works</string>
+    <string name="health_state_partial">Partly</string>
+    <string name="health_state_failed">Not working</string>
+    <string name="health_state_off">Off</string>
+    <string name="health_state_disabled">Switched off by the crash guard</string>
+    <string name="health_state_remote">Switched off for this TikTok version</string>
+    <string name="health_missing">Missing: %1$s</string>
+    <string name="health_rescan">Search again</string>
+    <string name="health_rescan_done">TikMod will search TikTok again when it restarts</string>
+    <string name="health_second_chance">Give them another chance</string>
+    <string name="health_second_chance_done">On TikTok\'s next start the switched-off features come back</string>
+    <string name="health_updated">Checked %1$s</string>
+    <string name="health_banner">%1$d features need attention on this TikTok version</string>
+    <string name="health_guard_events">Crash guard</string>
+    <string name="health_bisecting">Finding a crash\'s cause: some features are off for a few starts</string>
+
+    <string name="hk_share_panel">Download card</string>
+    <string name="hk_smart_share">Smart share</string>
+    <string name="hk_settings_entry">TikMod in TikTok\'s settings</string>
+    <string name="hk_download">Downloads</string>
+    <string name="hk_anti_recall">Deleted messages</string>
+    <string name="hk_ads">Feed cleaner</string>
+    <string name="hk_chat_privacy">Chat privacy</string>
+    <string name="hk_presence">Views &amp; visits privacy</string>
+    <string name="hk_stories">Stories</string>
+    <string name="hk_watch_history">Watch history</string>
+    <string name="hk_live_captions">LIVE captions</string>
+    <string name="hk_live_chat">LIVE chat recording</string>
+    <string name="hk_tweaks">Tweaks</string>
+    <string name="hk_region">Region</string>
+    <string name="hk_video_control">Seek bar</string>
+    <string name="hk_focus">Stop the addiction</string>
+    <string name="hk_player">Player (speed, mute, background, auto-scroll, clean screen)</string>
+    <string name="hk_privacy_guard">Privacy guard (clipboard, location, contacts, links)</string>
+
+    <!-- Update channel -->
+    <string name="update_channel">Update channel</string>
+    <string name="update_channel_beta">Everything (beta)</string>
+    <string name="update_channel_stable">Stable only</string>
+    <string name="update_channel_desc">Beta brings new features first; stable only offers tested releases and important fixes.</string>
+
+    <!-- Player (native layer) -->
+    <string name="feed_bg_play">Background playback</string>
+    <string name="feed_bg_play_sub">Keeps playing off screen</string>
+    <string name="feed_bg_play_desc">Videos keep playing when you leave TikTok or turn the screen off. A notification lets you pause.</string>
+    <string name="feed_auto_scroll">Auto-scroll</string>
+    <string name="feed_auto_scroll_sub">Next video when it ends</string>
+    <string name="feed_auto_scroll_desc">Moves to the next video in the feed when the current one finishes.</string>
+    <string name="feed_clean_screen">Clean screen</string>
+    <string name="feed_clean_screen_sub">Video only, no buttons</string>
+    <string name="feed_clean_screen_desc">Hides the buttons, caption and music line on feed videos. Swipe and long-press still work.</string>
+    <string name="bg_play_channel">Background playback</string>
+    <string name="bg_play_title">TikTok is playing in the background</string>
+    <string name="bg_play_text">Tap to go back, or pause here.</string>
+    <string name="bg_play_pause">Pause</string>
+
+    <!-- Downloads -->
+    <string name="dl_wifi_only">Wi-Fi only</string>
+    <string name="dl_wifi_only_desc">On mobile data, downloads wait until you\'re on Wi-Fi.</string>
+    <string name="dl_post_date">Date by post</string>
+    <string name="dl_post_date_desc">Saved files show in the gallery on the day they were posted.</string>
+    <string name="dl_waiting_wifi">Waiting for Wi-Fi…</string>
+    <string name="dl_waiting_network">Waiting for a connection…</string>
+    <string name="dl_wifi_timeout">No Wi-Fi for 30 minutes, download cancelled</string>
+
+    <!-- Privacy guard -->
+    <string name="guard_section">What TikTok can read</string>
+    <string name="guard_clipboard">Clipboard</string>
+    <string name="guard_clipboard_sub">Blocked, pasting still works</string>
+    <string name="guard_clipboard_desc">TikTok can\'t peek at what you copied. Pasting into TikTok yourself still works.</string>
+    <string name="guard_location">Location</string>
+    <string name="guard_location_sub">No GPS for TikTok</string>
+    <string name="guard_location_desc">TikTok gets no location from the phone. Features like \"Nearby\" won\'t know where you are.</string>
+    <string name="guard_contacts">Contacts</string>
+    <string name="guard_contacts_sub">TikTok sees an empty list</string>
+    <string name="guard_contacts_desc">TikTok gets an empty contact list, even if it has the permission.</string>
+    <string name="guard_clean_links">Clean links</string>
+    <string name="guard_clean_links_sub">No tracking in shared links</string>
+    <string name="guard_clean_links_desc">Links you copy or share from TikTok lose their tracking parameters (who shared, from which device).</string>
+
+    <!-- Feed filters -->
+    <string name="feed_skip_seen">Skip what I\'ve seen</string>
+    <string name="feed_skip_seen_desc">Videos you already watched in an earlier session don\'t come back to For You.</string>
+    <string name="feed_langs">Caption languages</string>
+    <string name="feed_langs_all">Every language. Pick to keep only these.</string>
+    <string name="feed_langs_desc">Only videos whose caption is in these scripts. Videos without words always stay.</string>
+    <string name="lang_hebrew">Hebrew</string>
+    <string name="lang_latin">Latin (English…)</string>
+    <string name="lang_arabic">Arabic</string>
+    <string name="lang_cyrillic">Cyrillic</string>
+    <string name="lang_cjk">Chinese / Japanese / Korean</string>
+    <string name="lang_other">Other</string>
+
+    <!-- LIVE -->
+    <string name="live_audio_only">Audio only</string>
+    <string name="live_audio_only_sub">Recordings as M4A</string>
+    <string name="live_audio_only_desc">LIVE recordings are saved as sound only (M4A): talk shows and music, at a fraction of the size.</string>
+
+    <!-- Widget and weekly report -->
+    <string name="widget_title">TikMod · Today</string>
+    <string name="widget_desc">Today in TikTok: videos, minutes, downloads</string>
+    <string name="widget_videos">videos</string>
+    <string name="widget_minutes">minutes</string>
+    <string name="widget_downloads">downloads</string>
+    <string name="weekly_channel">Weekly report</string>
+    <string name="weekly_title">Your week in TikTok</string>
+    <string name="weekly_line_watch">%1$d videos • %2$dh %3$dm watching</string>
+    <string name="weekly_line_top">Most watched: %1$s</string>
+    <string name="weekly_line_downloads">%1$d downloads</string>
+    <string name="weekly_line_ads">%1$d ads removed</string>
+    <string name="weekly_toggle">Weekly report</string>
+    <string name="weekly_toggle_desc">Once a week, a notification with your week in TikTok: videos, time, top creators.</string>
+    <string name="weekly_preview">Show now</string>
+    <!-- What's new in 4.11.0 -->
+    <string name="cl4110_guard">TikTok updates can\'t break it</string>
+    <string name="cl4110_guard_desc">A feature that makes a TikTok version crash is switched off by itself, and comes back with the next update. When the cause isn\'t clear, TikMod finds it in a few starts.</string>
+    <string name="cl4110_health">Health page</string>
+    <string name="cl4110_health_desc">See what works on your TikTok version, part by part. A notification when a TikTok update stops something, and one tap to search again.</string>
+    <string name="cl4110_player">Player, rebuilt</string>
+    <string name="cl4110_player_desc">Speed and mute work again on TikTok 48, plus background playback, auto-scroll and a clean screen, on TikTok\'s player engine itself.</string>
+    <string name="cl4110_download">Downloads with no watermark, everywhere</string>
+    <string name="cl4110_download_desc">TikTok\'s own Download button now saves without a watermark too. Wi-Fi only, and files dated by when they were posted.</string>
+    <string name="cl4110_privacy">What TikTok can read</string>
+    <string name="cl4110_privacy_desc">Block TikTok from your clipboard, location and contacts, and strip tracking from the links you share.</string>
+    <string name="cl4110_feed">A feed that\'s yours</string>
+    <string name="cl4110_feed_desc">Skip videos you\'ve already seen and keep only the caption languages you read. LIVE recordings can be audio only.</string>
+    <string name="cl4110_widget">Widget and weekly report</string>
+    <string name="cl4110_widget_desc">Today in TikTok on your home screen, and once a week your week: videos, time, top creators. Choose beta or stable updates.</string>
+</resources>

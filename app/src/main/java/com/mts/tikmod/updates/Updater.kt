@@ -46,8 +46,15 @@ object Updater {
         val apkSize: Long,
         val pageUrl: String,
         /** SHA-256 of the APK from updates.json (lower-case hex); the download is refused when it doesn't match. */
-        val sha256: String? = null
+        val sha256: String? = null,
+        /** A beta (feature) release; the "stable" channel only offers the others (HotFixes, stable releases). */
+        val beta: Boolean = false
     )
+
+    /** "beta" (every release, the default) or "stable" (only releases not marked beta). */
+    fun channel(context: Context): String = com.mts.tikmod.Prefs.string(context, com.mts.tikmod.Prefs.KEY_UPDATE_CHANNEL)
+
+    private fun offered(context: Context, r: Release) = r.apkUrl != null && (channel(context) != "stable" || !r.beta)
 
     sealed interface Status {
         data object Idle : Status
@@ -85,7 +92,7 @@ object Updater {
         result.onSuccess { list ->
             releases = list
             prefs(context).edit().putLong("last_check", System.currentTimeMillis()).apply()
-            val newest = list.firstOrNull { it.apkUrl != null }
+            val newest = list.firstOrNull { offered(context, it) }
             status = if (newest != null && isNewer(newest.version)) Status.Available(newest) else if (silent) Status.Idle else Status.UpToDate
         }.onFailure {
             XLog.log("Updater: check failed: ${it.message}")
@@ -102,6 +109,8 @@ object Updater {
         if (age < 60 * 60 * 1000L || (age < 24 * 60 * 60 * 1000L && releases.isNotEmpty())) return
         prefs(context).edit().putLong("last_check", System.currentTimeMillis()).apply()
         check(context, silent = true)
+        // The per-TikTok-version config (resolver hints, known-bad hooks) rides along with the update check.
+        withContext(Dispatchers.IO) { runCatching { com.mts.tikmod.guard.RemoteConfig.refresh(context) } }
     }
 
     private fun newest(list: List<Release>) =
@@ -127,7 +136,8 @@ object Updater {
                     version = v, name = "TikMod $v", notes = o.optString("notes"), publishedAt = o.optString("date"),
                     apkUrl = o.optString("apk").takeIf { it.startsWith("https://") }, apkSize = o.optLong("size"),
                     pageUrl = "https://github.com/$REPO/releases/tag/v$v",
-                    sha256 = o.optString("sha256").lowercase().takeIf { it.matches(Regex("[0-9a-f]{64}")) }
+                    sha256 = o.optString("sha256").lowercase().takeIf { it.matches(Regex("[0-9a-f]{64}")) },
+                    beta = o.optBoolean("beta", false)
                 )
             })
         } finally {
@@ -146,7 +156,7 @@ object Updater {
             val arr = JSONArray(conn.inputStream.bufferedReader().use { it.readText() })
             return (0 until arr.length()).mapNotNull { i ->
                 val o = arr.optJSONObject(i) ?: return@mapNotNull null
-                if (o.optBoolean("draft") || o.optBoolean("prerelease")) return@mapNotNull null
+                if (o.optBoolean("draft")) return@mapNotNull null
                 val assets = o.optJSONArray("assets") ?: JSONArray()
                 val apk = (0 until assets.length()).mapNotNull { assets.optJSONObject(it) }
                     .firstOrNull { it.optString("name").endsWith(".apk") }
@@ -157,7 +167,8 @@ object Updater {
                     publishedAt = o.optString("published_at"),
                     apkUrl = apk?.optString("browser_download_url"),
                     apkSize = apk?.optLong("size") ?: 0L,
-                    pageUrl = o.optString("html_url")
+                    pageUrl = o.optString("html_url"),
+                    beta = o.optBoolean("prerelease")
                 )
             }.let { newest(it) }
         } finally {

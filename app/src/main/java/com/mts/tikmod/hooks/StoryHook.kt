@@ -50,6 +50,9 @@ class StoryHook : BaseHook() {
                 }
             })
 
+            part("story list", userStory != null)
+            part("story post", aweme != null)
+            part("story seen state", story != null)
             status = status.copy(foundClass = listOfNotNull(userStory?.simpleName, aweme?.simpleName, story?.simpleName).joinToString(" + ") + " ($hooked)")
             XLog.log("Stories: $hooked hooks (UserStory=${userStory != null}, Aweme=${aweme != null}, Story=${story != null})")
             if (hooked == 0) throw IllegalStateException("no story model found")

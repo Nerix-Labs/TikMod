@@ -91,6 +91,7 @@ object TikModDownloader {
 
         executor.execute {
             val job = Job(ctx, Kind.VIDEO, media.authorNickname.ifBlank { "TikTok" })
+            if (!waitForNetwork(ctx, job)) return@execute
             var lastError = "no candidates"
             for (option in ranked) {
                 val name = buildFileName(ctx, media, Kind.VIDEO, option.qualityTag)
@@ -98,6 +99,7 @@ object TikModDownloader {
                 if (result.isSuccess) {
                     val saved = result.getOrThrow()
                     markDownloaded(ctx, Kind.VIDEO, media.awemeId, saved.uri)
+                    stampPostDate(ctx, saved.uri, media)
                     job.finish(saved, "${option.qualityTag} • ${formatSize(saved.bytes)}")
                     addHistory(ctx, Kind.VIDEO, media, saved, option.qualityTag)
                     return@execute
@@ -119,13 +121,14 @@ object TikModDownloader {
 
         executor.execute {
             val job = Job(ctx, Kind.PHOTO, media.authorNickname.ifBlank { "TikTok" })
+            if (!waitForNetwork(ctx, job)) return@execute
             var ok = 0
             var last: Saved? = null
             media.images.forEachIndexed { i, urls ->
                 job.setStep(L.t(R.string.dl_photo_progress, i + 1, total))
                 val name = buildFileName(ctx, media, Kind.PHOTO, String.format(Locale.US, "%02d", i + 1))
                 runCatching { job.fetchAndSave(urls, name, media.authorUniqueId) }
-                    .onSuccess { ok++; last = it }
+                    .onSuccess { ok++; last = it; stampPostDate(ctx, it.uri, media) }
                     .onFailure { XLog.log("Downloader: image ${i + 1} failed: ${it.message}") }
             }
             val saved = last
@@ -635,6 +638,20 @@ object TikModDownloader {
                 XLog.log("LiveRecorder[$owner]: MP4 tracks=$tracks duration=${mp4.durationMs}ms")
                 if (tracks.none { it?.startsWith("audio/") == true }) toast(ctx, L.t(R.string.toast_no_audio_track))
             }
+            // Audio only: the sound track alone, as M4A (talk shows, music streams; a fraction of the size).
+            if (mp4.hasVideo && Prefs.bool(ctx, Prefs.KEY_LIVE_AUDIO_ONLY)) {
+                val audio = File(ctx.cacheDir, "tikmod_live_${System.nanoTime()}.m4a")
+                try {
+                    if (extractAudioTrack(mp4.file, audio)) {
+                        val saved = audio.inputStream().use { job.saveStream(it, "$baseName.m4a", "audio/mp4", audio.length(), owner) }
+                        job.finish(saved, "${formatDuration(mp4.durationMs)} • M4A • ${formatSize(saved.bytes)}")
+                        addHistoryRaw(ctx, Kind.LIVE, label, owner, saved, "M4A • ${formatDuration(mp4.durationMs)}")
+                        mp4.file.delete()
+                        return LiveResult(saved, mp4.durationMs)
+                    }
+                    XLog.log("LiveRecorder[$owner]: no audio track to keep, saving the video")
+                } finally { audio.delete() }
+            }
             // The chat of the stream, burned into the picture when it was watched in TikTok while recording.
             val withChat = runCatching { burnChat(ctx, mp4, owner, roomId, anchors, job) }.getOrNull()
             val file = withChat ?: mp4.file
@@ -1047,6 +1064,43 @@ object TikModDownloader {
         val dir = File(Environment.getExternalStorageDirectory(), rel).apply { mkdirs() }
         val file = File(dir, displayName)
         return Uri.fromFile(file) to FileOutputStream(file)
+    }
+
+    /**
+     * "Wi-Fi only": on a metered network the download waits (the notification says so) until an unmetered one
+     * appears, for up to 30 minutes. Without any network it waits too, up to 2 minutes, then retries anyway.
+     */
+    private fun waitForNetwork(ctx: Context, job: Job): Boolean {
+        val cm = ctx.getSystemService(android.net.ConnectivityManager::class.java) ?: return true
+        fun state(): Pair<Boolean, Boolean> {   // connected, metered
+            val caps = runCatching { cm.getNetworkCapabilities(cm.activeNetwork) }.getOrNull() ?: return false to false
+            val ok = caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            return ok to !caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+        }
+        val wifiOnly = Prefs.bool(ctx, Prefs.KEY_DL_WIFI_ONLY)
+        val start = System.currentTimeMillis()
+        while (true) {
+            val (connected, metered) = state()
+            if (connected && !(wifiOnly && metered)) return true
+            val waited = System.currentTimeMillis() - start
+            if (!wifiOnly && waited > 120_000) return true
+            if (wifiOnly && waited > 30 * 60_000) { job.fail(L.t(R.string.dl_wifi_timeout)); return false }
+            job.setStep(L.t(if (wifiOnly && connected) R.string.dl_waiting_wifi else R.string.dl_waiting_network))
+            Thread.sleep(5000)
+        }
+    }
+
+    /** The gallery sorts the file by the day it was posted, not the day it was saved. */
+    private fun stampPostDate(ctx: Context, uri: Uri, media: MediaResolver.AwemeMedia) {
+        if (!Prefs.bool(ctx, Prefs.KEY_DL_POST_DATE) || media.createTime <= 0) return
+        val ms = if (media.createTime < 100_000_000_000L) media.createTime * 1000 else media.createTime
+        runCatching {
+            if (uri.scheme == "content") {
+                ctx.contentResolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.DATE_TAKEN, ms) }, null, null)
+            } else if (uri.scheme == "file") {
+                uri.path?.let { java.io.File(it).setLastModified(ms) }
+            }
+        }.onFailure { XLog.log("Downloader: post date: ${it.message}") }
     }
 
     private fun publish(ctx: Context, uri: Uri, mime: String) {
