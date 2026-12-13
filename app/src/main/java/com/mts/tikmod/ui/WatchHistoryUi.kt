@@ -194,7 +194,7 @@ private fun copyLink(ctx: Context, link: String) {
 /** Opens the post in TikTok when it's installed, otherwise in the browser. */
 private fun openPost(ctx: Context, link: String) {
     val view = Intent(Intent.ACTION_VIEW, Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    for (pkg in listOf("com.zhiliaoapp.musically", "com.ss.android.ugc.trill")) {
+    for (pkg in com.mts.tikmod.utils.TikTokApps.installed(ctx)) {
         if (runCatching { ctx.startActivity(Intent(view).setPackage(pkg)); true }.getOrDefault(false)) return
     }
     runCatching { ctx.startActivity(view) }

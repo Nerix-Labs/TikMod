@@ -1,0 +1,107 @@
+{
+  "en": {
+    "badge": {
+      "e": "🧪",
+      "id": ""
+    },
+    "title": "TikMod 4.11.0 — Beta",
+    "summary": "Built to survive TikTok updates. Works on TikTok 48.",
+    "bullets": [
+      {
+        "icon": {
+          "e": "🛡",
+          "id": ""
+        },
+        "text": "Crash guard: a feature that crashes TikTok turns itself off"
+      },
+      {
+        "icon": {
+          "e": "🩺",
+          "id": ""
+        },
+        "text": "Health page: see what works on your TikTok version"
+      },
+      {
+        "icon": {
+          "e": "🎧",
+          "id": ""
+        },
+        "text": "Background playback, auto-scroll, clean screen, speed"
+      },
+      {
+        "icon": {
+          "e": "⬇️",
+          "id": ""
+        },
+        "text": "TikTok's own Download button: no watermark"
+      },
+      {
+        "icon": {
+          "e": "🔒",
+          "id": ""
+        },
+        "text": "Block clipboard, location, contacts; clean links"
+      },
+      {
+        "icon": {
+          "e": "📊",
+          "id": ""
+        },
+        "text": "Widget, weekly report, skip seen videos"
+      }
+    ]
+  },
+  "he": {
+    "badge": {
+      "e": "🧪",
+      "id": ""
+    },
+    "title": "TikMod 4.11.0 — בטא",
+    "summary": "בנוי לשרוד עדכונים של טיקטוק. עובד על טיקטוק 48.",
+    "bullets": [
+      {
+        "icon": {
+          "e": "🛡",
+          "id": ""
+        },
+        "text": "שומר קריסות: תכונה שמקריסה את טיקטוק נכבית לבד"
+      },
+      {
+        "icon": {
+          "e": "🩺",
+          "id": ""
+        },
+        "text": "עמוד בריאות: מה עובד בגרסת הטיקטוק שלכם"
+      },
+      {
+        "icon": {
+          "e": "🎧",
+          "id": ""
+        },
+        "text": "ניגון ברקע, גלילה אוטומטית, מסך נקי, מהירות"
+      },
+      {
+        "icon": {
+          "e": "⬇️",
+          "id": ""
+        },
+        "text": "כפתור ההורדה של טיקטוק: בלי סימן מים"
+      },
+      {
+        "icon": {
+          "e": "🔒",
+          "id": ""
+        },
+        "text": "חסימת לוח העתקה, מיקום ואנשי קשר; קישורים נקיים"
+      },
+      {
+        "icon": {
+          "e": "📊",
+          "id": ""
+        },
+        "text": "ווידג'ט, דוח שבועי, דילוג על סרטונים שראיתם"
+      }
+    ]
+  },
+  "footer": "Works on TikTok 48.1.4 · עובד על טיקטוק 48.1.4"
+}

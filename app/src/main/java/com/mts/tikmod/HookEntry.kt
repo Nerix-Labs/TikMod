@@ -54,11 +54,7 @@ class HookEntry : IXposedHookLoadPackage {
     override fun handleLoadPackage(lpparam: XC_LoadPackage.LoadPackageParam) {
         try {
             val pkg = lpparam.packageName
-            val isTargetApp = pkg == "com.zhiliaoapp.musically" ||
-                    pkg == "com.ss.android.ugc.trill" ||
-                    pkg.contains("musically") ||
-                    pkg.contains("trill") ||
-                    pkg.contains("tiktok")
+            val isTargetApp = com.mts.tikmod.utils.TikTokApps.isTikTok(pkg)
 
             if (!isTargetApp) {
                 return
@@ -80,6 +76,12 @@ class HookEntry : IXposedHookLoadPackage {
 
             writePing()
             ModuleManager.hostPackage = pkg
+            // Crash guard first: it decides which hooks may go in on this start (see guard/Guard.kt).
+            runCatching {
+                val code = runCatching { XposedHelpers.getLongField(lpparam.appInfo, "longVersionCode") }.getOrNull()
+                    ?: runCatching { XposedHelpers.getIntField(lpparam.appInfo, "versionCode").toLong() }.getOrDefault(0L)
+                com.mts.tikmod.guard.Guard.init(lpparam.appInfo.dataDir, code, lpparam.processName == pkg, ModuleManager.hooks.map { it.id })
+            }.onFailure { XLog.log("TikMod: guard init failed: ${it.message}") }
             com.mts.tikmod.discovery.Resolver.init(lpparam.appInfo.sourceDir, lpparam.appInfo.dataDir, lpparam.appInfo.splitSourceDirs)
 
             // 1. Immediate application attempt
@@ -138,7 +140,7 @@ class HookEntry : IXposedHookLoadPackage {
                                                 ModuleManager.onActivityResumed(activity, classLoader)
                                             }
                                         }
-                                        override fun onActivityPaused(activity: Activity) {}
+                                        override fun onActivityPaused(activity: Activity) { val c = activity.applicationContext; Thread { runCatching { com.mts.tikmod.utils.SeenStore.flush(c) } }.start() }
                                         override fun onActivityStopped(activity: Activity) { ModuleManager.onActivityStopped(activity) }
                                         override fun onActivitySaveInstanceState(activity: Activity, outState: android.os.Bundle) {}
                                         override fun onActivityDestroyed(activity: Activity) {}
@@ -176,7 +178,7 @@ class HookEntry : IXposedHookLoadPackage {
                                                 ModuleManager.onActivityResumed(activity, classLoader)
                                             }
                                         }
-                                        override fun onActivityPaused(activity: Activity) {}
+                                        override fun onActivityPaused(activity: Activity) { val c = activity.applicationContext; Thread { runCatching { com.mts.tikmod.utils.SeenStore.flush(c) } }.start() }
                                         override fun onActivityStopped(activity: Activity) { ModuleManager.onActivityStopped(activity) }
                                         override fun onActivitySaveInstanceState(activity: Activity, outState: android.os.Bundle) {}
                                         override fun onActivityDestroyed(activity: Activity) {}

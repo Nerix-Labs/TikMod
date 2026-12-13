@@ -6,6 +6,8 @@ import android.net.Uri
 import com.mts.tikmod.Prefs
 import com.mts.tikmod.focus.Focus
 import com.mts.tikmod.utils.Reflect
+import com.mts.tikmod.utils.SeenStore
+import com.mts.tikmod.utils.Scripts
 import com.mts.tikmod.utils.XLog
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedBridge
@@ -121,7 +123,10 @@ class AdsHook : BaseHook() {
         val minSec = Prefs.string(context, Prefs.KEY_HIDE_SHORT).toIntOrNull() ?: 0
         val maxSec = Prefs.string(context, Prefs.KEY_HIDE_LONG).toIntOrNull() ?: 0
         val focus = runCatching { Focus.rules(context) }.getOrNull()
-        if (!removeAds && !hideLive && !hideShop && !hidePaid && !hidePhotos && !hideReposts && !cleanFeed &&
+        val skipSeen = Prefs.bool(context, Prefs.KEY_SKIP_SEEN)
+        val langs = splitList(Prefs.string(context, Prefs.KEY_FEED_LANGS)).toSet()
+        val host = Prefs.hostContext
+        if (!removeAds && !hideLive && !hideShop && !hidePaid && !hidePhotos && !hideReposts && !cleanFeed && !skipSeen && langs.isEmpty() &&
             keywords.isEmpty() && creators.isEmpty() && minSec <= 0 && maxSec <= 0 && focus == null && !Focus.anyHidden) {
             list.forEach { a -> if (a != null) runCatching { Focus.passive(a) } }
             return
@@ -148,6 +153,8 @@ class AdsHook : BaseHook() {
                     creators.isNotEmpty() && isFrom(a, creators) -> "creator"
                     keywords.isNotEmpty() && matchesKeyword(a, keywords) -> "keyword"
                     (minSec > 0 || maxSec > 0) && matchesDuration(a, minSec, maxSec) -> "duration"
+                    skipSeen && host != null && SeenStore.seenBefore(host, Reflect.string(a, "getAid", "aid").orEmpty()) -> "seen"
+                    langs.isNotEmpty() && !Scripts.allowed(Reflect.string(a, "getDesc", "desc").orEmpty(), langs) -> "language"
                     cleanFeed && isCard(a) -> "card"
                     focus != null -> Focus.decide(a, focus).let { d ->
                         decisions[a] = d

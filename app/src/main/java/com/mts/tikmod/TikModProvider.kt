@@ -24,7 +24,7 @@ class TikModProvider : ContentProvider() {
 
     private companion object {
         /** The only apps besides TikMod that may use this provider: the TikTok builds TikMod hooks. */
-        val HOST_PACKAGES = setOf("com.zhiliaoapp.musically", "com.ss.android.ugc.trill")
+        val HOST_PACKAGES = com.mts.tikmod.utils.TikTokApps.ALL.toSet()
     }
 
     /**
@@ -92,6 +92,8 @@ class TikModProvider : ContentProvider() {
                 // Watch history: each post the feed puts on screen.
                 "add_watch" -> {
                     if (!arg.isNullOrBlank()) runCatching { com.mts.tikmod.history.WatchHistory.add(ctx, JSONObject(arg)) }
+                    runCatching { com.mts.tikmod.report.TodayWidget.refresh(ctx) }
+                    runCatching { com.mts.tikmod.report.WeeklyReport.maybeSend(ctx) }
                     Bundle().apply { putBoolean("success", true) }
                 }
                 "add_stat" -> {
@@ -181,7 +183,18 @@ class TikModProvider : ContentProvider() {
                 // What the last TikTok start hooked and resolved (see ModuleManager.reportDiagnostics).
                 "diag_report" -> {
                     if (!arg.isNullOrBlank()) runCatching { java.io.File(ctx.filesDir, com.mts.tikmod.utils.BugReport.DIAG_FILE).writeText(arg.take(64_000)) }
+                    extras?.getString("health")?.let { h -> Thread({ com.mts.tikmod.guard.Health.onReport(ctx, h) }, "TikMod-Health").start() }
                     Bundle().apply { putBoolean("success", true) }
+                }
+                // The crash guard inside TikTok switched something off (or started looking for a crash's cause).
+                "guard_event" -> {
+                    if (!arg.isNullOrBlank()) com.mts.tikmod.guard.Health.onGuardEvents(ctx, arg)
+                    Bundle().apply { putBoolean("success", true) }
+                }
+                // remote.json for TikTok's next start, plus a one-shot "give switched-off features another chance".
+                "remote_config" -> Bundle().apply {
+                    com.mts.tikmod.guard.RemoteConfig.cached(ctx)?.let { putString("json", it.toString()) }
+                    putBoolean("guard_reset", com.mts.tikmod.guard.Health.takeGuardReset(ctx))
                 }
                 "reset_discovery" -> {
                     Discovery.resetCache(ctx)

@@ -11,6 +11,25 @@ abstract class BaseHook {
     abstract val name: String
     var status: HookStatus = HookStatus(name = "")
 
+    /** Stable id (the class name): used by the crash guard, the remote config and `debug.tikmod.skip`. */
+    val id: String get() = javaClass.simpleName
+
+    private val foundParts = ArrayList<String>()
+    private val missingParts = ArrayList<String>()
+
+    /**
+     * Records one target a feature depends on. Every hook reports its parts, so a TikTok update that renames one of
+     * them is visible (state PARTIAL / FAILED, with the missing part named) instead of failing silently.
+     */
+    protected fun part(what: String, ok: Boolean): Boolean {
+        synchronized(foundParts) {
+            if (ok) { if (what !in foundParts) foundParts += what; missingParts.remove(what) }
+            else if (what !in foundParts && what !in missingParts) missingParts += what
+        }
+        if (!ok) XLog.log("TikMod [$id]: part missing — $what")
+        return ok
+    }
+
     protected fun hookMethodSafely(
         clazz: Class<*>?,
         methodName: String,
@@ -58,15 +77,27 @@ abstract class BaseHook {
     }
 
     protected fun tryHook(block: () -> Unit) {
+        synchronized(foundParts) { foundParts.clear(); missingParts.clear() }
         status = HookStatus(name = name, success = false)
         try {
             block()
-            status = status.copy(success = true, error = null)
-            XLog.log("TikMod Feature Applied: $name")
+            val (f, m) = synchronized(foundParts) { foundParts.toList() to missingParts.toList() }
+            val state = when {
+                m.isEmpty() -> HookStatus.OK
+                f.isEmpty() -> HookStatus.FAILED
+                else -> HookStatus.PARTIAL
+            }
+            status = status.copy(success = state != HookStatus.FAILED, error = null, state = state, found = f, missing = m)
+            XLog.log("TikMod Feature Applied: $name ($state${if (m.isNotEmpty()) ", missing: ${m.joinToString()}" else ""})")
         } catch (e: Throwable) {
-            status = status.copy(success = false, error = e.message ?: e.toString())
+            status = status.copy(success = false, error = e.message ?: e.toString(), state = HookStatus.FAILED)
             XLog.log("TikMod Feature Failed [$name]: ${e.message}")
         }
+    }
+
+    /** Not installed because its setting is off (a hook that only installs while enabled). */
+    protected fun markOff() {
+        status = HookStatus(name = name, success = true, state = HookStatus.OFF, foundClass = "off in settings")
     }
 
     abstract fun apply(classLoader: ClassLoader, context: Context?)

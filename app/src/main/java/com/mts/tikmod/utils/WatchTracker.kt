@@ -29,6 +29,7 @@ object WatchTracker {
         lastAid = aid
         lastAt = now
         bg.post {
+            runCatching { if (Reflect.call(aweme, "isAd") != true) SeenStore.add(ctx, aid) }
             runCatching {
                 if (!Prefs.bool(ctx, Prefs.KEY_WATCH_HISTORY)) return@post
                 if (Reflect.call(aweme, "isAd") == true) return@post

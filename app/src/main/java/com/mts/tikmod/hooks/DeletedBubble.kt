@@ -83,7 +83,10 @@ object DeletedBubble {
         runCatching {
             // The layout-drawing text view behind chat bubbles: found by its readable setTextLayout/getTextLayout.
             // Several view classes draw a pre-built Layout this way; hook each one (the hook only reacts to our marker).
-            val classes = com.mts.tikmod.discovery.Resolver.findClasses("im.bubbleText", classLoader, listOf("X.1JmI")) { b ->
+            val isBubble = { c: Class<*> ->
+                View::class.java.isAssignableFrom(c) && c.declaredMethods.any { it.name == "setTextLayout" } && c.declaredMethods.any { it.name == "getTextLayout" }
+            }
+            val classes = com.mts.tikmod.discovery.Resolver.findClasses("im.bubbleText", classLoader, listOf("X.1JmI"), accept = isBubble) { b ->
                 b.findClass {
                     matcher { methods { add { name = "setTextLayout"; paramTypes("android.text.Layout") }; add { name = "getTextLayout" } } }
                 }.map { it.name }.filter { n ->

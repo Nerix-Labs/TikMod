@@ -38,8 +38,14 @@ class SharePanelInjector : BaseHook() {
         const val TAG = "tikmod_share_card"
         val SHEET_TITLES = listOf("share to", "send to", "share", "שליחה", "שתף", "שיתוף", "שליחה אל", "שתפו", "شارك")
         val SAVE_LABELS = listOf("save video", "save photo", "save photos", "download", "שמירת סרטון", "שמירת הסרטון",
-            "שמור סרטון", "שמירת וידאו", "הורדה", "שמירת תמונה", "שמירת תמונות", "שמור תמונה")
-        val ACTION_ROW_LABELS = listOf("copy link", "העתק קישור", "העתקת קישור", "whatsapp", "sms", "repost", "פרסום שנית")
+            "שמור סרטון", "שמירת וידאו", "הורדה", "שמירת תמונה", "שמירת תמונות", "שמור תמונה",
+            // TikTok's own label in TikMod's other languages (48.x says "Download"; older builds "Save video").
+            "herunterladen", "video speichern", "descargar", "guardar video", "télécharger", "enregistrer la vidéo",
+            "baixar", "salvar vídeo", "скачать", "сохранить видео", "indir", "videoyu kaydet", "تنزيل", "حفظ الفيديو",
+            "تحميل", "下载", "保存视频")
+        val ACTION_ROW_LABELS = listOf("copy link", "העתק קישור", "העתקת קישור", "whatsapp", "sms", "repost", "פרסום שנית",
+            // The long-press sheet (48.x) when the post can't be saved has no share row: its first rows instead.
+            "not interested", "לא מעוניין/ת", "report", "דיווח", "speed", "מהירות")
     }
 
     override fun apply(classLoader: ClassLoader, context: Context?) {
@@ -74,6 +80,7 @@ class SharePanelInjector : BaseHook() {
         var titleFound = false
         val saveViews = ArrayList<View>()
         val anchors = ArrayList<View>()
+        val anyText = ArrayList<View>()   // last resort, in any language: the first rows of the sheet
 
         fun scan(v: View) {
             if (v.visibility != View.VISIBLE) return
@@ -82,6 +89,7 @@ class SharePanelInjector : BaseHook() {
                 if (t.isNotEmpty() && SHEET_TITLES.any { t == it || (it.length > 4 && t.startsWith(it)) }) titleFound = true
                 if (SAVE_LABELS.any { t == it }) saveViews += v
                 if (ACTION_ROW_LABELS.any { t == it }) anchors += v
+                if (t.isNotEmpty() && anyText.size < 12) anyText += v
             }
             if (v is ViewGroup) for (i in 0 until v.childCount) scan(v.getChildAt(i))
         }
@@ -97,7 +105,7 @@ class SharePanelInjector : BaseHook() {
          * (TikTok keeps hidden 0-height containers next to the title — inserting there makes the card invisible.)
          */
         fun insertionPoint(): Pair<ViewGroup, Int>? {
-            for (anchor in anchors + saveViews) {
+            for (anchor in anchors + saveViews + (if (recentShare) anyText else emptyList())) {
                 if (!anchor.isShown || anchor.height == 0) continue
                 var cur: View = anchor
                 var parent = cur.parent as? ViewGroup
@@ -160,10 +168,12 @@ class SharePanelInjector : BaseHook() {
             report(card)
         }
 
-        // "Replace" mode: TikTok's own Save button goes through TikMod as well.
-        if (media != null && Prefs.getDownloadUiMode(ctx) == Prefs.DOWNLOAD_UI_MODE_REPLACE) {
+        // TikTok's own Download/Save button goes through TikMod too: in "replace" mode, and whenever watermark removal
+        // is on (TikTok 47.7+ stamps the watermark itself while saving, whatever address it downloads from: issue #4).
+        if (media != null && (Prefs.getDownloadUiMode(ctx) == Prefs.DOWNLOAD_UI_MODE_REPLACE || Prefs.isRemoveWatermark(ctx))) {
             for (label in saveViews) {
-                val clickable = generateSequence(label) { it.parent as? View }.take(4).firstOrNull { it.isClickable } ?: continue
+                if (label.isDescendantOf(card)) continue
+                val clickable = generateSequence(label) { it.parent as? View }.take(6).firstOrNull { it.isClickable } ?: continue
                 clickable.setOnClickListener {
                     it.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                     if (media.isPhotoPost && Prefs.isDownloadPhotos(ctx)) TikModDownloader.downloadImages(ctx, media)
@@ -371,6 +381,8 @@ class SharePanelInjector : BaseHook() {
     private data class Quad(val a: String, val b: String, val c: String, val d: String)
 
     @SuppressLint("ClickableViewAccessibility")
+    private fun View.isDescendantOf(root: View): Boolean = generateSequence(this) { it.parent as? View }.any { it === root }
+
     private fun pressScale(v: View) {
         v.setOnTouchListener { view, e ->
             when (e.action) {

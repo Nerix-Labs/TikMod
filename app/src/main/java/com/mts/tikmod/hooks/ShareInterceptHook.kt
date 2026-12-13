@@ -61,9 +61,23 @@ class ShareInterceptHook : BaseHook() {
         }
     }
 
+    /** Tracking parameters off a TikTok link being shared (the intent is edited in place, before it launches). */
+    private fun cleanLinks(ctx: Context, original: Intent) {
+        if (!Prefs.bool(ctx, Prefs.KEY_CLEAN_LINKS)) return
+        @Suppress("DEPRECATION")
+        val send = if (original.action == Intent.ACTION_CHOOSER) original.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) else original
+        if (send?.action != Intent.ACTION_SEND) return
+        val text = send.getStringExtra(Intent.EXTRA_TEXT) ?: return
+        val clean = com.mts.tikmod.utils.LinkCleaner.clean(text)
+        if (clean == text) return
+        send.putExtra(Intent.EXTRA_TEXT, clean)
+        if (send !== original) original.putExtra(Intent.EXTRA_INTENT, send)
+    }
+
     /** Returns true when the original launch must be cancelled (we take over). */
     private fun intercept(ctx: Context, original: Intent): Boolean {
         if (original.getBooleanExtra(HANDLED, false)) return false
+        cleanLinks(ctx, original)
 
         // Unwrap system chooser ("More…") intents.
         val isChooser = original.action == Intent.ACTION_CHOOSER

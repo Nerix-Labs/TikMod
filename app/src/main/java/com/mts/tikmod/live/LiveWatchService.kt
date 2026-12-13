@@ -331,7 +331,7 @@ class LiveWatchService : Service() {
     /** A private account went live: one tap opens it in TikTok, and the recording starts by itself. */
     private fun notifyPrivateLive(handle: String, nickname: String) {
         val open = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.tiktok.com/@$handle/live"))
-            .setPackage("com.zhiliaoapp.musically").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .setPackage(com.mts.tikmod.utils.TikTokApps.main(this)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val pi = PendingIntent.getActivity(this, privateNotifId(handle), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(this, EVENTS_CHANNEL)
             .setSmallIcon(android.R.drawable.presence_video_online)

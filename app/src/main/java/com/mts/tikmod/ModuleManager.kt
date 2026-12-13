@@ -31,9 +31,9 @@ object ModuleManager {
             TweaksHook(),
             RegionHook(),
             VideoControlHook(),
-            AutoScrollHook(),
-            PureModeHook(),
-            FocusHook()
+            FocusHook(),
+            PlayerHook(),
+            PrivacyGuardHook()
         )
     }
 
@@ -53,11 +53,22 @@ object ModuleManager {
                     .split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
             }.getOrDefault(emptySet())
             if (skip.isNotEmpty()) XLog.log("TikMod: skipping hooks $skip")
+            com.mts.tikmod.utils.DevProbe.hookClicks(classLoader)
             for (hook in hooks) {
-                if (hook.javaClass.simpleName in skip) continue
+                if (hook.id in skip) continue
+                // Left out by the crash guard (it crashed this TikTok build) or by the remote config.
+                if (!com.mts.tikmod.guard.Guard.allowed(hook.id)) {
+                    hook.status = HookStatus(name = hook.name, success = false, state = HookStatus.DISABLED,
+                        foundClass = "left out: ${com.mts.tikmod.guard.Guard.reason(hook.id)}")
+                    XLog.log("TikMod: ${hook.id} left out (${com.mts.tikmod.guard.Guard.reason(hook.id)})")
+                    continue
+                }
                 try {
                     hook.apply(classLoader, context)
+                    // A hook that returned before tryHook ran is one whose setting is off (it installs only when on).
+                    if (hook.status.name.isEmpty()) hook.status = HookStatus(name = hook.name, success = true, state = HookStatus.OFF, foundClass = "off in settings")
                 } catch (t: Throwable) {
+                    hook.status = HookStatus(name = hook.name, success = false, state = HookStatus.FAILED, error = t.message ?: t.toString())
                     XLog.log("TikMod ModuleManager: Error in ${hook.name}: ${t.message}")
                 }
             }
@@ -121,6 +132,8 @@ object ModuleManager {
     fun onActivityResumed(activity: Activity, classLoader: ClassLoader) {
         try {
             if (restartIfStale(activity)) return
+            com.mts.tikmod.guard.Guard.onUi()
+            com.mts.tikmod.utils.DevProbe.onResumed(activity)
             applyAllHooks(classLoader, activity)
 
             if (Prefs.isUnrestrictAll(activity)) {
@@ -177,20 +190,40 @@ object ModuleManager {
                     "${pi.versionName} ($code)"
                 }.getOrDefault("?")
                 val process = if (android.os.Build.VERSION.SDK_INT >= 28) android.app.Application.getProcessName() else ctx.packageName
+                // TikTok's helper processes (push, mini apps…) install hooks too, but only the main one is reported.
+                if (process != ctx.packageName) return@runCatching
+                val mark = mapOf(HookStatus.OK to "✓", HookStatus.PARTIAL to "◐", HookStatus.FAILED to "✗", HookStatus.OFF to "○", HookStatus.DISABLED to "⏸")
                 val hooksText = hooks.joinToString("\n") { h ->
                     val s = h.status
-                    (if (s.success) "  ✓ " else "  ✗ ") + h.name +
-                        (s.foundClass?.let { " — $it" } ?: "") + (s.error?.let { " — error: $it" } ?: "")
+                    "  ${mark[s.state] ?: "?"} " + h.name +
+                        (s.foundClass?.let { " — $it" } ?: "") +
+                        (if (s.missing.isNotEmpty()) " — missing: ${s.missing.joinToString()}" else "") +
+                        (s.error?.let { " — error: $it" } ?: "")
                 }
                 val text = buildString {
                     appendLine("${ctx.packageName} $ver • process $process • ${java.util.Date()}")
-                    appendLine("Hooks (${hooks.count { it.status.success }}/${hooks.size}):")
+                    appendLine("Hooks (${hooks.count { it.status.state == HookStatus.OK }} ok / ${hooks.size}):")
                     appendLine(hooksText)
                     appendLine("Obfuscated targets:")
-                    append(com.mts.tikmod.discovery.Resolver.summary().ifBlank { "  (none looked up)" })
+                    appendLine(com.mts.tikmod.discovery.Resolver.summary().ifBlank { "  (none looked up)" })
+                    append("Guard: ${com.mts.tikmod.guard.Guard.snapshot()}")
+                }
+                val health = org.json.JSONObject().apply {
+                    put("pkg", ctx.packageName); put("tiktok", ver.substringBefore(" ("))
+                    put("code", com.mts.tikmod.guard.Guard.tiktokVersionCode); put("tikmod", BuildConfig.VERSION_CODE)
+                    put("time", System.currentTimeMillis())
+                    put("hooks", org.json.JSONArray(hooks.map { h ->
+                        org.json.JSONObject().put("id", h.id).put("name", h.name).put("state", h.status.state)
+                            .put("missing", org.json.JSONArray(h.status.missing)).put("found", org.json.JSONArray(h.status.found))
+                            .put("error", h.status.error ?: "").put("info", h.status.foundClass ?: "")
+                    }))
+                    put("targets", org.json.JSONObject(com.mts.tikmod.discovery.Resolver.results.toMap()))
+                    put("guard", com.mts.tikmod.guard.Guard.snapshot())
                 }
                 XLog.log("TikMod diagnostics:\n$text")
-                ctx.contentResolver.call(android.net.Uri.parse(Prefs.PROVIDER_URI), "diag_report", text, null)
+                ctx.contentResolver.call(android.net.Uri.parse(Prefs.PROVIDER_URI), "diag_report", text,
+                    android.os.Bundle().apply { putString("health", health.toString()) })
+                com.mts.tikmod.guard.Guard.sync(ctx)
             }.onFailure { XLog.log("TikMod diagnostics failed: ${it.message}") }
         }, "TikMod-Diag").start()
     }

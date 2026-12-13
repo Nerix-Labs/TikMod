@@ -17,13 +17,11 @@ class PackageReplacedReceiver : BroadcastReceiver() {
                     XLog.log("TikMod Package Replaced / Updated! Cleaning up stale processes...")
 
                     val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-                    am?.killBackgroundProcesses("com.zhiliaoapp.musically")
-                    am?.killBackgroundProcesses("com.ss.android.ugc.trill")
+                    com.mts.tikmod.utils.TikTokApps.ALL.forEach { am?.killBackgroundProcesses(it) }
 
                     // Background thread execution to prevent ANR and Provider blocks
                     runCatching {
-                        Runtime.getRuntime().exec(arrayOf("su", "-c", "am force-stop com.zhiliaoapp.musically")).waitFor()
-                        Runtime.getRuntime().exec(arrayOf("su", "-c", "am force-stop com.ss.android.ugc.trill")).waitFor()
+                        com.mts.tikmod.utils.TikTokApps.ALL.forEach { Runtime.getRuntime().exec(arrayOf("su", "-c", "am force-stop $it")).waitFor() }
                     }
 
                     Discovery.resetCache(context)

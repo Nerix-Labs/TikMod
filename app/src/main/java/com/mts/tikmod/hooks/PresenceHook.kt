@@ -39,6 +39,7 @@ class PresenceHook : BaseHook() {
         tryHook {
             val cls = REQUEST_CLASSES.firstNotNullOfOrNull { XposedHelpers.findClassIfExists(it, classLoader) }
             status = status.copy(foundClass = cls?.name ?: "request class not found")
+            part("network request", cls != null)
             if (cls == null) { XLog.log("Presence: request class not found"); return@tryHook }
             XposedBridge.hookAllConstructors(cls, object : XC_MethodHook() {
                 override fun beforeHookedMethod(param: MethodHookParam) {
