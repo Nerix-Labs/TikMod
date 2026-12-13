@@ -5,7 +5,7 @@
       "id": ""
     },
     "title": "TikMod 4.12.0 — Beta",
-    "summary": "A whole new TikMod, and a ghost mode.",
+    "summary": "A whole new TikMod. Built to survive TikTok updates.",
     "bullets": [
       {
         "icon": {
@@ -19,14 +19,7 @@
           "e": "👻",
           "id": ""
         },
-        "text": "Ghost mode: nobody sees you online, reading or watching"
-      },
-      {
-        "icon": {
-          "e": "📡",
-          "id": ""
-        },
-        "text": "Invisible LIVEs: watch without entering the room"
+        "text": "Ghost mode: nobody sees you online, reading, watching or in a LIVE"
       },
       {
         "icon": {
@@ -44,10 +37,17 @@
       },
       {
         "icon": {
-          "e": "🎥",
+          "e": "🛡",
           "id": ""
         },
-        "text": "Steadier LIVE recording; deleted messages always marked"
+        "text": "Crash guard + Health page: TikTok updates won't break it"
+      },
+      {
+        "icon": {
+          "e": "🎧",
+          "id": ""
+        },
+        "text": "Background play, no-watermark Download button, steadier LIVE recording"
       }
     ]
   },
@@ -57,7 +57,7 @@
       "id": ""
     },
     "title": "TikMod 4.12.0 — בטא",
-    "summary": "TikMod חדש לגמרי, ומצב רפאים.",
+    "summary": "TikMod חדש לגמרי. בנוי לשרוד עדכונים של טיקטוק.",
     "bullets": [
       {
         "icon": {
@@ -71,21 +71,14 @@
           "e": "👻",
           "id": ""
         },
-        "text": "מצב רפאים: אף אחד לא רואה שאתם מחוברים, קוראים או צופים"
-      },
-      {
-        "icon": {
-          "e": "📡",
-          "id": ""
-        },
-        "text": "שידורים חיים בלתי נראים: צפייה בלי להיכנס לחדר"
+        "text": "מצב רפאים: אף אחד לא רואה שאתם מחוברים, קוראים, צופים או בלייב"
       },
       {
         "icon": {
           "e": "🔐",
           "id": ""
         },
-        "text": "גם שידורים חיים פרטיים, באישורכם, מוצפן בטלפון"
+        "text": "גם לייבים פרטיים, באישורכם, מוצפן בטלפון"
       },
       {
         "icon": {
@@ -96,10 +89,17 @@
       },
       {
         "icon": {
-          "e": "🎥",
+          "e": "🛡",
           "id": ""
         },
-        "text": "הקלטת לייב יציבה יותר; הודעות מחוקות תמיד מסומנות"
+        "text": "שומר קריסות ועמוד בריאות: עדכוני טיקטוק לא ישברו אותו"
+      },
+      {
+        "icon": {
+          "e": "🎧",
+          "id": ""
+        },
+        "text": "ניגון ברקע, הורדה בלי סימן מים, הקלטת לייב יציבה יותר"
       }
     ]
   },
