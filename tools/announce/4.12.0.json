@@ -1,0 +1,107 @@
+{
+  "en": {
+    "badge": {
+      "e": "🧪",
+      "id": ""
+    },
+    "title": "TikMod 4.12.0 — Beta",
+    "summary": "A whole new TikMod, and a ghost mode.",
+    "bullets": [
+      {
+        "icon": {
+          "e": "✨",
+          "id": ""
+        },
+        "text": "New look and new icon: a control console"
+      },
+      {
+        "icon": {
+          "e": "👻",
+          "id": ""
+        },
+        "text": "Ghost mode: nobody sees you online, reading or watching"
+      },
+      {
+        "icon": {
+          "e": "📡",
+          "id": ""
+        },
+        "text": "Invisible LIVEs: watch without entering the room"
+      },
+      {
+        "icon": {
+          "e": "🔐",
+          "id": ""
+        },
+        "text": "Private LIVEs too, with your consent, encrypted on the phone"
+      },
+      {
+        "icon": {
+          "e": "🧷",
+          "id": ""
+        },
+        "text": "Keep a TikTok version that works: no Play Store updates"
+      },
+      {
+        "icon": {
+          "e": "🎥",
+          "id": ""
+        },
+        "text": "Steadier LIVE recording; deleted messages always marked"
+      }
+    ]
+  },
+  "he": {
+    "badge": {
+      "e": "🧪",
+      "id": ""
+    },
+    "title": "TikMod 4.12.0 — בטא",
+    "summary": "TikMod חדש לגמרי, ומצב רפאים.",
+    "bullets": [
+      {
+        "icon": {
+          "e": "✨",
+          "id": ""
+        },
+        "text": "מראה חדש ואייקון חדש: קונסולת שליטה"
+      },
+      {
+        "icon": {
+          "e": "👻",
+          "id": ""
+        },
+        "text": "מצב רפאים: אף אחד לא רואה שאתם מחוברים, קוראים או צופים"
+      },
+      {
+        "icon": {
+          "e": "📡",
+          "id": ""
+        },
+        "text": "שידורים חיים בלתי נראים: צפייה בלי להיכנס לחדר"
+      },
+      {
+        "icon": {
+          "e": "🔐",
+          "id": ""
+        },
+        "text": "גם שידורים חיים פרטיים, באישורכם, מוצפן בטלפון"
+      },
+      {
+        "icon": {
+          "e": "🧷",
+          "id": ""
+        },
+        "text": "שמירה על גרסת טיקטוק שעובדת: בלי עדכונים מ-Play"
+      },
+      {
+        "icon": {
+          "e": "🎥",
+          "id": ""
+        },
+        "text": "הקלטת לייב יציבה יותר; הודעות מחוקות תמיד מסומנות"
+      }
+    ]
+  },
+  "footer": "Works on TikTok 48.1.4 · עובד על טיקטוק 48.1.4"
+}

@@ -104,11 +104,10 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class Screen(val icon: ImageVector, private val labelRes: Int, private val tint: () -> Color) {
-    HOME(Icons.Rounded.SpaceDashboard, R.string.nav_home, { Neon.Cyan }),
-    DOWNLOADS(Icons.Rounded.Download, R.string.nav_downloads, { Neon.Cyan }),
-    STORIES(Icons.Rounded.AutoStories, R.string.stories_title, { Neon.Pink }),
+    HOME(Icons.Rounded.Hub, R.string.nav_home, { Neon.Cyan }),
+    MEDIA(Icons.Rounded.PermMedia, R.string.nav_media, { Neon.Cyan }),
     LIVE(Icons.Rounded.Sensors, R.string.nav_live, { Neon.Pink }),
-    CHAT(Icons.Rounded.Forum, R.string.nav_chat, { Neon.Violet }),
+    STEALTH(Icons.Rounded.VisibilityOff, R.string.nav_stealth, { Neon.Violet }),
     FEED(Icons.Rounded.AutoAwesome, R.string.nav_feed, { Neon.Amber });
 
     // Resolved when used, so they follow the current language and theme.
@@ -122,22 +121,22 @@ private fun TikModApp(startTab: String?, onThemeChange: (String) -> Unit) {
     var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
     // "Stop the addiction" settings open as a page inside the Feed tab.
     var focusOpen by rememberSaveable { mutableStateOf(false) }
-    // The watch history opens as a page inside the Downloads tab.
-    var watchOpen by rememberSaveable { mutableStateOf(false) }
+    // Media: 0 downloads, 1 stories, 2 watch history.
+    var mediaTab by rememberSaveable { mutableIntStateOf(0) }
     // Settings open as a page from Home's gear.
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     androidx.activity.compose.BackHandler(enabled = screen == Screen.HOME && settingsOpen) { settingsOpen = false }
     LaunchedEffect(startTab) {
         if (startTab == "live") screen = Screen.LIVE
         if (startTab == "focus") { screen = Screen.FEED; focusOpen = true }
-        if (startTab == "stories") screen = Screen.STORIES
-        if (startTab == "watch") { screen = Screen.DOWNLOADS; watchOpen = true }
+        if (startTab == "stories") { screen = Screen.MEDIA; mediaTab = 1 }
+        if (startTab == "watch") { screen = Screen.MEDIA; mediaTab = 2 }
+        if (startTab == "stealth") screen = Screen.STEALTH
         if (startTab == "health") { screen = Screen.HOME; settingsOpen = true }
     }
     androidx.activity.compose.BackHandler(enabled = screen == Screen.FEED && focusOpen) { focusOpen = false }
-    androidx.activity.compose.BackHandler(enabled = screen == Screen.DOWNLOADS && watchOpen) { watchOpen = false }
     // Back from any other tab goes Home first.
-    androidx.activity.compose.BackHandler(enabled = screen != Screen.HOME && !(screen == Screen.FEED && focusOpen) && !(screen == Screen.DOWNLOADS && watchOpen)) { screen = Screen.HOME }
+    androidx.activity.compose.BackHandler(enabled = screen != Screen.HOME && !(screen == Screen.FEED && focusOpen)) { screen = Screen.HOME }
     val active = remember { Prefs.isModuleActive(ctx) }
     // "What's new" opens by itself once after every update; the history sheet from Home → Updates.
     var showWhatsNew by remember { mutableStateOf(Updater.shouldShowWhatsNew(ctx) && Changelog.forVersion(BuildConfig.VERSION_NAME) != null) }
@@ -147,7 +146,7 @@ private fun TikModApp(startTab: String?, onThemeChange: (String) -> Unit) {
     // No Scaffold/Surface here, so set the default text color explicitly (otherwise it's black in dark mode).
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
     Box(Modifier.fillMaxSize()) {
-        AuroraBackground()
+        com.mts.tikmod.ui.NexusBackground()
         AnimatedContent(
             targetState = screen,
             transitionSpec = {
@@ -166,24 +165,35 @@ private fun TikModApp(startTab: String?, onThemeChange: (String) -> Unit) {
             ) {
                 when (s) {
                     Screen.HOME -> if (settingsOpen) SettingsScreen({ settingsOpen = false }, onThemeChange, expandHealth = startTab == "health") { showHistory = true }
-                    else HomeScreen(active, onNavigate = { screen = it }, onShowHistory = { showHistory = true },
-                        onOpenWatch = { screen = Screen.DOWNLOADS; watchOpen = true }, onOpenSettings = { settingsOpen = true },
+                    else HomeScreen(active, onShowHistory = { showHistory = true }, onOpenSettings = { settingsOpen = true },
                         onGo = { tab ->
                             when (tab) {
-                                "downloads" -> { watchOpen = false; screen = Screen.DOWNLOADS }
-                                "watch" -> { watchOpen = true; screen = Screen.DOWNLOADS }
-                                "stories" -> screen = Screen.STORIES
+                                "downloads" -> { mediaTab = 0; screen = Screen.MEDIA }
+                                "stories" -> { mediaTab = 1; screen = Screen.MEDIA }
+                                "watch" -> { mediaTab = 2; screen = Screen.MEDIA }
                                 "live" -> screen = Screen.LIVE
-                                "chat" -> screen = Screen.CHAT
+                                "chat", "stealth" -> screen = Screen.STEALTH
                                 "feed" -> { focusOpen = false; screen = Screen.FEED }
                                 "focus" -> { focusOpen = true; screen = Screen.FEED }
-                                "home", "health" -> settingsOpen = true
+                                "home", "health", "settings" -> settingsOpen = true
                             }
                         })
-                    Screen.DOWNLOADS -> if (watchOpen) WatchHistoryScreen { watchOpen = false } else DownloadsScreen(onOpenWatch = { watchOpen = true })
-                    Screen.STORIES -> StoriesScreen(onBack = null)
+                    Screen.MEDIA -> {
+                        Appear(0) {
+                            Segmented(listOf(
+                                Opt("0", L.t(R.string.nav_downloads), Icons.Rounded.Download),
+                                Opt("1", L.t(R.string.stories_title), Icons.Rounded.AutoStories),
+                                Opt("2", L.t(R.string.watch_title), Icons.Rounded.Restore)
+                            ), mediaTab.toString(), Neon.Cyan) { mediaTab = it.toInt() }
+                        }
+                        when (mediaTab) {
+                            1 -> StoriesScreen(onBack = null)
+                            2 -> WatchHistoryScreen { mediaTab = 0 }
+                            else -> DownloadsScreen(onOpenWatch = { mediaTab = 2 })
+                        }
+                    }
                     Screen.LIVE -> LiveScreen()
-                    Screen.CHAT -> ChatScreen()
+                    Screen.STEALTH -> StealthScreen()
                     Screen.FEED -> if (focusOpen) FocusScreen { focusOpen = false } else FeedScreen { focusOpen = true }
                 }
             }
@@ -191,7 +201,8 @@ private fun TikModApp(startTab: String?, onThemeChange: (String) -> Unit) {
             val title = when {
                 s == Screen.HOME && settingsOpen -> L.t(R.string.home_system)
                 s == Screen.HOME -> "TikMod"
-                s == Screen.DOWNLOADS && watchOpen -> L.t(R.string.watch_title)
+                s == Screen.MEDIA && mediaTab == 1 -> L.t(R.string.stories_title)
+                s == Screen.MEDIA && mediaTab == 2 -> L.t(R.string.watch_title)
                 s == Screen.FEED && focusOpen -> L.t(R.string.focus_title)
                 else -> s.label
             }
@@ -239,71 +250,64 @@ private fun CompactTopBar(title: String, accent: Color, visible: Boolean, onTap:
 
 @Composable
 private fun FloatingNav(current: Screen, modifier: Modifier = Modifier, onSelect: (Screen) -> Unit) {
-    // A docked bar: every tab keeps its icon and name; the current one gets a tinted pill and a glowing line on top.
+    // The dock: a floating glass capsule. The current place opens into a lit pill with its name; the rest stay icons.
     val cs = MaterialTheme.colorScheme
+    val glow = Neon.glow
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     Column(
         modifier.fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(cs.background.copy(alpha = 0f), cs.background.copy(alpha = 0.92f), cs.background)))
-            .padding(top = 18.dp)
+            .background(Brush.verticalGradient(listOf(cs.background.copy(alpha = 0f), cs.background.copy(alpha = 0.85f), cs.background)))
+            .padding(top = 22.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-        val glow = Neon.glow
-        BoxWithConstraints(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp)
-                .then(if (glow) Modifier.shadow(18.dp, RoundedCornerShape(26.dp), clip = false, ambientColor = Neon.Violet, spotColor = Neon.Cyan) else Modifier)
-                .clip(RoundedCornerShape(26.dp))
-                .background(cs.surfaceContainerHigh.copy(alpha = 0.98f))
-                .border(1.dp, if (glow) Brush.linearGradient(listOf(Neon.Cyan.copy(alpha = 0.35f), Neon.Violet.copy(alpha = 0.15f), Neon.Pink.copy(alpha = 0.35f)))
-                    else Brush.linearGradient(listOf(Edge, Edge)), RoundedCornerShape(26.dp))
-                .padding(horizontal = 4.dp, vertical = 6.dp)
+        val shape = RoundedCornerShape(30.dp)
+        Row(
+            Modifier.padding(horizontal = 14.dp).fillMaxWidth()
+                .then(if (glow) Modifier.shadow(24.dp, shape, clip = false, ambientColor = Neon.Cyan, spotColor = Neon.Violet) else Modifier)
+                .clip(shape)
+                .background(cs.surfaceContainerHigh.copy(alpha = 0.97f))
+                .border(1.dp, Brush.linearGradient(listOf(Neon.Cyan.copy(alpha = 0.45f), Neon.Violet.copy(alpha = 0.18f), Neon.Pink.copy(alpha = 0.40f))), shape)
+                .padding(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            // One indicator that slides from tab to tab (and stretches a little on the way).
-            val count = Screen.entries.size
-            val itemW = maxWidth / count
-            val index = Screen.entries.indexOf(current)
-            val x by animateDpAsState(itemW * index + (itemW - 52.dp) / 2, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow), label = "navX")
-            val accent by animateColorAsState(current.accent, tween(300), label = "navC")
-            Box(
-                Modifier.padding(top = 4.dp).offset(x = x).width(52.dp).height(30.dp)
-                    .then(if (glow) Modifier.shadow(14.dp, CircleShape, clip = false, ambientColor = accent, spotColor = accent) else Modifier)
-                    .clip(CircleShape)
-                    .background(if (glow) Brush.linearGradient(listOf(accent, Neon.Violet)) else Brush.linearGradient(listOf(accent.copy(alpha = 0.18f), accent.copy(alpha = 0.18f))))
-            )
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Screen.entries.forEach { s ->
-                    val on = s == current
-                    val fg by animateColorAsState(if (on) (if (glow) Neon.OnAccent else s.accent) else Subtle, tween(250), label = "fg")
-                    val label by animateColorAsState(if (on) s.accent else Subtle, tween(250), label = "lbl")
-                    val lift by animateFloatAsState(if (on) 1.08f else 1f, spring(Spring.DampingRatioMediumBouncy), label = "lift")
-                    Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
-                            .clickable(remember { MutableInteractionSource() }, null) {
-                                if (!on) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
-                                onSelect(s)
-                            }
-                            .padding(vertical = 4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Box(Modifier.height(30.dp), contentAlignment = Alignment.Center) {
-                            Icon(s.icon, s.label, tint = fg, modifier = Modifier.size(21.dp).graphicsLayer { scaleX = lift; scaleY = lift })
+            Screen.entries.forEach { s ->
+                val on = s == current
+                val fg by animateColorAsState(if (on) Neon.OnAccent else Subtle, tween(250), label = "fg")
+                Row(
+                    Modifier.then(if (on) Modifier.weight(1f) else Modifier)
+                        .height(50.dp).clip(RoundedCornerShape(25.dp))
+                        .background(if (on) Brush.linearGradient(listOf(s.accent, if (s.accent == Neon.Violet) Neon.Cyan else Neon.Violet)) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
+                        .clickable(remember { MutableInteractionSource() }, null) {
+                            if (!on) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                            onSelect(s)
                         }
-                        Spacer(Modifier.height(3.dp))
-                        Text(s.label, color = label, fontSize = 10.5.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        .animateContentSize(spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow))
+                        .padding(horizontal = if (on) 14.dp else 13.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(s.icon, s.label, tint = fg, modifier = Modifier.size(22.dp))
+                    if (on) {
+                        Spacer(Modifier.width(8.dp))
+                        Text(s.label, color = fg, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
         }
-        Spacer(Modifier.navigationBarsPadding().height(10.dp))
+        Spacer(Modifier.navigationBarsPadding().height(12.dp))
     }
 }
 
 @Composable
 internal fun ScreenTitle(title: String, subtitle: String, accent: Color) {
     Column(Modifier.padding(horizontal = 6.dp).padding(top = 8.dp, bottom = 2.dp)) {
-        Text(title, style = if (Neon.glow) MaterialTheme.typography.headlineMedium.copy(brush = Brush.linearGradient(listOf(Color.White, accent)))
+        com.mts.tikmod.ui.HudLabel("tikmod // " + title, color = accent.copy(alpha = 0.85f))
+        Spacer(Modifier.height(4.dp))
+        Text(title, style = if (Neon.glow) MaterialTheme.typography.headlineMedium.copy(brush = Brush.linearGradient(listOf(MaterialTheme.colorScheme.onSurface, accent)))
             else MaterialTheme.typography.headlineMedium)
         Text(subtitle, fontSize = 14.sp, color = Subtle, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp))
+        Box(Modifier.padding(top = 10.dp).width(64.dp).height(2.dp).clip(CircleShape).background(Brush.horizontalGradient(listOf(accent, Color.Transparent))))
     }
 }
 
@@ -337,27 +341,17 @@ private fun HomeLiveState(ctx: android.content.Context): List<Pair<String, JSONO
 }
 
 @Composable
-private fun HomeScreen(active: Boolean, onNavigate: (Screen) -> Unit, onShowHistory: () -> Unit, onOpenWatch: () -> Unit, onGo: (String) -> Unit, onOpenSettings: () -> Unit) {
+private fun HomeScreen(active: Boolean, onShowHistory: () -> Unit, onOpenSettings: () -> Unit, onGo: (String) -> Unit) {
+    val ctx = LocalContext.current
     var searching by rememberSaveable { mutableStateOf(false) }
+    var ghost by remember { mutableStateOf(Prefs.isGhost(ctx)) }
+    var autoLive by remember { mutableStateOf(Prefs.bool(ctx, Prefs.KEY_AUTO_LIVE)) }
+    var ads by remember { mutableStateOf(Prefs.bool(ctx, Prefs.KEY_REMOVE_ADS)) }
+    var focus by remember { mutableStateOf(Prefs.bool(ctx, Prefs.KEY_FOCUS_DYNAMIC)) }
+    val d by com.mts.tikmod.ui.rememberBento()
 
-    // Header: the wordmark, connection state, search and settings. Everything else is the tile grid.
-    Appear(0) {
-        Row(Modifier.padding(start = 4.dp, end = 0.dp).padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("TikMod", fontSize = 32.sp, fontWeight = FontWeight.Black, letterSpacing = (-1).sp,
-                    style = LocalTextStyle.current.copy(brush = Brush.linearGradient(Neon.brand)))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    PulsingDot(if (active) Neon.Lime else Neon.Pink, 7.dp)
-                    Spacer(Modifier.width(7.dp))
-                    Text(greeting() + "  ·  " + (if (active) L.t(R.string.status_connected) else L.t(R.string.status_inactive)),
-                        fontSize = 12.5.sp, color = Subtle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            HeaderButton(if (searching) Icons.Rounded.Close else Icons.Rounded.Search, L.t(R.string.search_settings)) { searching = !searching }
-            Spacer(Modifier.width(8.dp))
-            HeaderButton(Icons.Rounded.Settings, L.t(R.string.home_system), onOpenSettings)
-        }
-    }
+    // The console: brand, search and settings, then the system read-out.
+    Appear(0) { com.mts.tikmod.ui.NexusHeader(searching, onSearch = { searching = !searching }, onSettings = onOpenSettings) }
     AnimatedVisibility(searching, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) { SettingsSearch(onGo) }
     (Updater.status as? Updater.Status.Available)?.let { st ->
         Appear(1) { UpdateBanner(st.release) { onShowHistory() } }
@@ -367,8 +361,35 @@ private fun HomeScreen(active: Boolean, onNavigate: (Screen) -> Unit, onShowHist
             Text(L.t(R.string.setup_steps), fontSize = 13.sp, lineHeight = 21.sp, modifier = Modifier.padding(horizontal = 10.dp))
         }
     }
-    Appear(1) { com.mts.tikmod.ui.HealthBanner { onGo("health") } }
-    Appear(1) { BentoGrid(onGo) }
+    Appear(1) { com.mts.tikmod.ui.StatusConsole(active, ghost, onHealth = { onGo("health") }, onGhost = { onGo("stealth") }) }
+    if (d.recording.isNotEmpty()) Appear(2) { com.mts.tikmod.ui.LiveNowCard(d.recording) { onGo("live") } }
+
+    Appear(2) { SectionLabel(L.t(R.string.nexus_modes)) }
+    Appear(3) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            com.mts.tikmod.ui.ModeCard(Icons.Rounded.VisibilityOff, L.t(R.string.ghost_title), L.t(R.string.mode_ghost_desc), ghost, Neon.Violet,
+                onToggle = { ghost = it; Prefs.setBool(ctx, Prefs.KEY_GHOST_MODE, it) }, onOpen = { onGo("stealth") })
+            com.mts.tikmod.ui.ModeCard(Icons.Rounded.FiberManualRecord, L.t(R.string.live_auto_title), L.t(R.string.mode_live_desc), autoLive, Neon.Pink,
+                onToggle = { autoLive = it; Prefs.setBool(ctx, Prefs.KEY_AUTO_LIVE, it); LiveWatchService.sync(ctx) }, onOpen = { onGo("live") })
+            com.mts.tikmod.ui.ModeCard(Icons.Rounded.Block, L.t(R.string.feed_ads), L.t(R.string.mode_ads_desc), ads, Neon.Amber,
+                onToggle = { ads = it; Prefs.setBool(ctx, Prefs.KEY_REMOVE_ADS, it) }, onOpen = { onGo("feed") })
+            com.mts.tikmod.ui.ModeCard(Icons.Rounded.SelfImprovement, L.t(R.string.focus_dyn_on), L.t(R.string.mode_focus_desc), focus, Neon.Lime,
+                onToggle = { focus = it; Prefs.setBool(ctx, Prefs.KEY_FOCUS_DYNAMIC, it) }, onOpen = { onGo("focus") })
+        }
+    }
+
+    Appear(4) { SectionLabel(L.t(R.string.nexus_places)) }
+    Appear(4) {
+        com.mts.tikmod.ui.PlacesGrid(listOf(
+            com.mts.tikmod.ui.Place(Icons.Rounded.Download, L.t(R.string.nav_downloads), L.t(R.string.place_downloads_desc), Neon.Cyan, "${d.downloads}", "downloads"),
+            com.mts.tikmod.ui.Place(Icons.Rounded.AutoStories, L.t(R.string.stories_title), L.t(R.string.place_stories_desc), Neon.Pink, "${d.storyCount}", "stories"),
+            com.mts.tikmod.ui.Place(Icons.Rounded.Restore, L.t(R.string.watch_title), L.t(R.string.place_history_desc), Neon.Cyan, "${d.watchToday}", "watch"),
+            com.mts.tikmod.ui.Place(Icons.Rounded.Sensors, L.t(R.string.nav_live), L.t(R.string.place_live_desc), Neon.Pink, "${d.channels}", "live"),
+            com.mts.tikmod.ui.Place(Icons.Rounded.VisibilityOff, L.t(R.string.nav_stealth), L.t(R.string.place_stealth_desc), Neon.Violet, null, "stealth"),
+            com.mts.tikmod.ui.Place(Icons.Rounded.AutoAwesome, L.t(R.string.nav_feed), L.t(R.string.place_feed_desc), Neon.Amber, "%,d".format(d.ads), "feed"),
+            com.mts.tikmod.ui.Place(Icons.Rounded.Settings, L.t(R.string.home_system), L.t(R.string.place_settings_desc), Neon.Lime, null, "settings")
+        ), onGo)
+    }
 }
 
 @Composable
@@ -392,6 +413,7 @@ private fun SettingsScreen(onBack: () -> Unit, onThemeChange: (String) -> Unit, 
         }
     }
     Appear(1) { com.mts.tikmod.ui.HealthSection(initiallyExpanded = expandHealth) }
+    Appear(1) { com.mts.tikmod.ui.UpdateBlockSection() }
     Appear(1) { com.mts.tikmod.ui.WeeklyReportSection() }
     Appear(1) { SystemSection(onThemeChange, onShowHistory) }
 }
@@ -794,6 +816,7 @@ private fun LiveScreen() {
         ActiveRecordings(active, state)
     }
     Appear(2) { RecordNowCard() }
+    Appear(2) { com.mts.tikmod.ui.SessionCard() }
 
     Appear(2) {
         Section(Icons.Rounded.PersonSearch, L.t(R.string.live_followed), if (channels.isEmpty()) L.t(R.string.live_followed_empty) else L.p(R.plurals.live_channels_count, channels.size), accent = Neon.Pink) {
@@ -1130,6 +1153,9 @@ private fun ChannelRow(
         Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         if (isLive) WatchButton { openLive(ctx, handle) }
+        if (isLive) IconButton(onClick = { com.mts.tikmod.ghost.GhostLiveActivity.openHandle(ctx, handle) }) {
+            Icon(Icons.Rounded.VisibilityOff, L.t(R.string.ghost_watch), tint = Neon.Violet)
+        }
         Spacer(Modifier.weight(1f))
         if (rec) IconButton(onClick = onStop) { Icon(Icons.Rounded.StopCircle, L.t(R.string.action_stop_save), tint = Neon.Pink) }
         if (canRecord) IconButton(onClick = onRecord) { Icon(Icons.Rounded.FiberManualRecord, L.t(R.string.action_record_now), tint = Neon.Pink) }
@@ -1140,9 +1166,19 @@ private fun ChannelRow(
 // ================================================================== CHAT
 
 @Composable
-private fun ChatScreen() {
-    Appear(0) { ScreenTitle(L.t(R.string.nav_chat), L.t(R.string.chat_subtitle), Neon.Violet) }
-    Appear(1) {
+private fun StealthScreen() {
+    val ctx = LocalContext.current
+    var ghost by remember { mutableStateOf(Prefs.isGhost(ctx)) }
+    Appear(0) { ScreenTitle(L.t(R.string.nav_stealth), L.t(R.string.stealth_sub), Neon.Violet) }
+    Appear(1) { com.mts.tikmod.ui.GhostHero(ghost) { ghost = it; Prefs.setBool(ctx, Prefs.KEY_GHOST_MODE, it) } }
+    AnimatedVisibility(ghost, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+        GlassCard(padding = 8.dp, accent = Neon.Pink) {
+            ToggleRow(L.t(R.string.ghost_live), L.t(R.string.ghost_live_desc), Prefs.KEY_GHOST_LIVE, Icons.Rounded.Sensors, Neon.Pink)
+        }
+    }
+    Appear(1) { com.mts.tikmod.ui.GhostWatchCard() }
+    Appear(2) { SectionLabel(L.t(R.string.chat_section)) }
+    Appear(2) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             TileRow {
                 CycleTile(Icons.Rounded.DoneAll, L.t(R.string.chat_receipts), Prefs.KEY_READ_RECEIPTS_MODE, listOf(

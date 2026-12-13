@@ -105,7 +105,7 @@ class ChatPrivacyHook : BaseHook() {
                     else -> true
                 }
                 cmd == TYPING -> Prefs.isDisableTypingIndicator(null)
-                cmd in PRESENCE -> Prefs.bool(null, Prefs.KEY_HIDE_ONLINE_STATUS)
+                cmd in PRESENCE -> Prefs.bool(null, Prefs.KEY_HIDE_ONLINE_STATUS) || Prefs.isGhost(null)
                 else -> false
             }
             if (!block) return

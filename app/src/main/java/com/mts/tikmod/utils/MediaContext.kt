@@ -24,7 +24,12 @@ object MediaContext {
     @Volatile private var liveShareRoomId: String? = null
 
     /** @param light the same stream, lightest first (audio-only when the room has it): for live captions. */
-    data class LiveStream(val roomId: String, val title: String, val owner: String, val urls: List<String>, val light: List<String> = emptyList())
+    data class LiveStream(val roomId: String, val title: String, val owner: String, val urls: List<String>, val light: List<String> = emptyList(),
+                          /** HLS addresses (best first): what TikMod's own player plays (H.265 included). */
+                          val hls: List<String> = emptyList())
+
+    /** TikTok's LIVE screen, while it's on top (ghost mode closes it once TikMod's player took over). */
+    @Volatile var liveActivity: WeakReference<android.app.Activity>? = null
 
     private val rooms = ConcurrentHashMap<String, LiveStream>()
     @Volatile private var lastRoomId: String? = null
@@ -141,7 +146,8 @@ object MediaContext {
                 owner = Reflect.string(owner, "getDisplayId", "displayId")
                     ?: Reflect.string(owner, "getNickName", "nickName") ?: "",
                 urls = urls,
-                light = (listOfNotNull(audioOnlyUrl(streamUrl)) + urls.reversed()).distinct()
+                light = (listOfNotNull(audioOnlyUrl(streamUrl)) + urls.reversed()).distinct(),
+                hls = hlsUrls(streamUrl)
             )
             lastRoomId = id
             if (rooms.size > 64) rooms.keys.take(rooms.size - 64).forEach { rooms.remove(it) }
@@ -221,6 +227,19 @@ object MediaContext {
         }
         null
     }.getOrNull()
+
+    /** HLS addresses of a stream object: its readable hlsPullUrl fields, best first. */
+    private fun hlsUrls(streamUrl: Any?): List<String> = runCatching {
+        if (streamUrl == null) return emptyList()
+        val out = ArrayList<String>()
+        val order = listOf("ORIGION", "ORIGIN", "UHD", "FULL_HD1", "HD1", "SD1", "SD2", "LD")
+        (Reflect.field(streamUrl, "hlsPullUrlMap") as? Map<*, *>)?.let { map ->
+            map.keys.map { it.toString() }.sortedBy { k -> order.indexOfFirst { k.equals(it, true) }.let { if (it < 0) 99 else it } }
+                .forEach { k -> (map[k] as? String)?.takeIf { it.startsWith("http") }?.let(out::add) }
+        }
+        (Reflect.field(streamUrl, "hlsPullUrl") as? String)?.takeIf { it.startsWith("http") }?.let(out::add)
+        out.distinct()
+    }.getOrDefault(emptyList())
 
     /** FLV first (a raw FLV byte stream is a playable file), best resolution first. */
     private fun bestLiveUrls(streamUrl: Any?): List<String> {

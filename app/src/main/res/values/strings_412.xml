@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TikMod 4.12 strings. Translations: values-*/strings_412.xml -->
+<resources>
+    <!-- Ghost mode -->
+    <string name="ghost_title">Ghost mode</string>
+    <string name="ghost_sub">Use TikTok as if you weren\'t there</string>
+    <string name="ghost_desc">Nobody sees you: no online status, no \"typing…\", no read receipts, not on story or profile viewer lists, your views aren\'t counted. LIVEs open in TikMod\'s player without entering the room, so nobody sees you joined.</string>
+    <string name="ghost_live">Invisible LIVEs</string>
+    <string name="ghost_live_desc">With ghost mode on, a LIVE you open plays in TikMod\'s player. The room is never entered: the host and viewers don\'t see you, the viewer count doesn\'t move. LIVE chat, gifts and comments aren\'t available there.</string>
+    <string name="ghost_invisible">Invisible</string>
+    <string name="ghost_close">Close</string>
+    <string name="ghost_record">Record</string>
+    <string name="ghost_ended">This LIVE has ended.</string>
+    <string name="ghost_failed">The stream couldn\'t be played. Try again in a moment.</string>
+    <string name="ghost_watch">Watch invisibly</string>
+    <string name="ghost_on_chip">Ghost mode is on</string>
+
+    <!-- Private LIVEs with the user's sign-in -->
+    <string name="session_title">Private LIVEs too</string>
+    <string name="session_sub">Uses your TikTok sign-in, encrypted on this phone</string>
+    <string name="session_desc">To find and record LIVEs of private accounts you follow even when TikTok is closed, TikMod needs your TikTok sign-in, the same way TikTok itself sees them.\n\n• It stays on this phone only, encrypted with a key locked in the phone\'s hardware (Android Keystore). Not even TikMod can read the key out.\n• It\'s sent only to tiktok.com, for these LIVE checks. Never to Nerix Labs or anyone else, never in bug reports or backups.\n• Turn it off any time: it\'s deleted at once, together with its key.</string>
+    <string name="session_consent">Allow</string>
+    <string name="session_consent_q">Let TikMod use your TikTok sign-in for private LIVEs?</string>
+    <string name="session_state_ready">Signed in · encrypted on this phone</string>
+    <string name="session_state_waiting">Open TikTok once to finish</string>
+    <string name="session_deleted">Sign-in deleted from TikMod</string>
+
+    <!-- Keep this TikTok version -->
+    <string name="tt_updates_title">Keep this TikTok version</string>
+    <string name="tt_updates_sub">The Play Store can\'t update TikTok</string>
+    <string name="tt_updates_desc">TikMod is checked on each TikTok version. With this on, the Play Store can\'t install a new TikTok over the one that works, not even in the background. Turn it off when TikMod says the new version is checked.</string>
+    <string name="tt_updates_scope">Needs \"System Framework\" (best) or \"Google Play Store\" ticked for TikMod in LSPosed. System Framework needs one restart of the phone.</string>
+    <string name="tt_updates_play">Also turn off auto-update in the Play Store</string>
+    <string name="tt_updates_verified">TikMod is checked on your TikTok version</string>
+    <string name="tt_updates_newer">A newer TikTok version is checked: you can update</string>
+    <!-- 4.12 UI ("Nexus") -->
+    <string name="nav_media">Media</string>
+    <string name="nav_stealth">Stealth</string>
+    <string name="stealth_sub">Ghost mode, chats and what TikTok may know</string>
+    <string name="media_sub">Downloads, stories you kept and what you watched</string>
+    <string name="nexus_system">System</string>
+    <string name="nexus_module">Module</string>
+    <string name="nexus_features">Features</string>
+    <string name="nexus_verified">checked</string>
+    <string name="nexus_unverified">not checked yet</string>
+    <string name="nexus_no_tiktok">open TikTok once</string>
+    <string name="nexus_modes">Modes</string>
+    <string name="nexus_modes_sub">One tap each. What every mode does is written under it.</string>
+    <string name="nexus_places">Everything in TikMod</string>
+    <string name="mode_ghost_desc">Nobody sees that you\'re online, reading, watching or in a LIVE</string>
+    <string name="mode_live_desc">Records the LIVEs of the channels you pick, by itself</string>
+    <string name="mode_ads_desc">No ads in the feed, in comments or when TikTok opens</string>
+    <string name="mode_focus_desc">Slows TikTok down after you\'ve scrolled for too long</string>
+    <string name="place_downloads_desc">Without watermark, in full quality</string>
+    <string name="place_stories_desc">Stories kept, even after they\'re deleted</string>
+    <string name="place_history_desc">Every video you watched</string>
+    <string name="place_live_desc">Auto record, quality, chat</string>
+    <string name="place_stealth_desc">Ghost mode, deleted messages, privacy</string>
+    <string name="place_feed_desc">Ads, filters, speed, focus</string>
+    <string name="place_settings_desc">Health, look, language, updates</string>
+    <string name="ghost_hides">Hidden from everyone</string>
+    <string name="ghost_item_online">Online status</string>
+    <string name="ghost_item_typing">"Typing…"</string>
+    <string name="ghost_item_read">Read receipts</string>
+    <string name="ghost_item_story">Story views</string>
+    <string name="ghost_item_profile">Profile visits</string>
+    <string name="ghost_item_views">Video views</string>
+    <string name="ghost_item_live">Joining a LIVE</string>
+    <string name="ghost_watch_hint">Channel, e.g. @name</string>
+    <string name="ghost_watch_sub">Opens the LIVE in TikMod\'s player without joining the room</string>
+    <string name="chat_section">Chats</string>
+    <string name="tt_updates_open_play">Play Store</string>
+    <string name="tt_updates_on">TikTok stays on %1$s</string>
+    <!-- What's new in 4.12 -->
+    <string name="cl4120_design">A whole new TikMod</string>
+    <string name="cl4120_design_desc">New look and new icon: a control console with the system status up top, one-tap modes that say what they do, a dock with five places.</string>
+    <string name="cl4120_ghost">Ghost mode</string>
+    <string name="cl4120_ghost_desc">One switch and nobody sees you: online, typing, read, story and profile views, video views. LIVEs play in TikMod\'s player without entering the room.</string>
+    <string name="cl4120_session">Private LIVEs too</string>
+    <string name="cl4120_session_desc">With your consent, TikMod records LIVEs of private accounts you follow. Your sign-in stays on the phone, encrypted in hardware; off deletes it.</string>
+    <string name="cl4120_tt">Keep a TikTok version that works</string>
+    <string name="cl4120_tt_desc">The Play Store can be stopped from updating TikTok until TikMod is checked on the new version.</string>
+    <string name="cl4120_rec">Steadier LIVE recording</string>
+    <string name="cl4120_rec_desc">Recordings no longer freeze or break when the stream changes quality mid-way; drops are retried patiently.</string>
+    <string name="cl4120_deleted">Deleted messages always marked</string>
+    <string name="cl4120_deleted_desc">A message deleted while the chat was open is now marked as deleted too.</string>
+</resources>

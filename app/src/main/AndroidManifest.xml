@@ -142,6 +142,16 @@
             </intent-filter>
         </receiver>
 
+        <!-- Ghost mode's LIVE player: opened by TikTok (with the IPC token) or by TikMod itself -->
+        <activity
+            android:name=".ghost.GhostLiveActivity"
+            android:exported="true"
+            android:theme="@style/Theme.TikMod"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.mts.tikmod.ghost"
+            android:excludeFromRecents="false" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

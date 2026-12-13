@@ -52,6 +52,16 @@ class PresenceHook : BaseHook() {
                     VerifyWatch.count(path)
                     if (VerifyWatch.isVerifyRequest(host, path)) VerifyWatch.onVerifyRequest(host, path)
                     if (netlog && path.startsWith("webcast/room/enter")) dump(param.args, url)
+                    if (path.startsWith("webcast/room/enter") && Prefs.isGhost(null) && Prefs.bool(null, Prefs.KEY_GHOST_LIVE)) {
+                        // Entering a room is what puts me on its viewer list ("X joined"), and it can't be sent
+                        // without my identity. So the room is never entered: TikMod's own player shows the stream.
+                        val room = roomId(param.args, url)?.let { MediaContext.room(it) }
+                        if (room != null && com.mts.tikmod.ghost.GhostLaunch.open(room)) {
+                            param.args[i] = BLOCKED
+                            if (seen.add("blocked:$path")) XLog.log("Presence: LIVE opened invisibly (room never entered)")
+                            return
+                        }
+                    }
                     if (path.startsWith("webcast/room/enter")) roomId(param.args, url)?.let { MediaContext.onRoomEntered(it) }
                     else if (path.startsWith("webcast/room/leave")) roomId(param.args, url)?.let { MediaContext.onRoomLeft(it) }
                     // TikTok reports a story as watched: that's the story on screen (archived before the report may be blocked).
@@ -104,12 +114,18 @@ class PresenceHook : BaseHook() {
 
     /** Name of the rule that blocks this path, or null. */
     private fun matchRule(path: String): String? {
-        if (Prefs.bool(null, Prefs.KEY_HIDE_ONLINE_STATUS) && ONLINE_RULES.any { path.startsWith(it) }) return "online"
-        if (Prefs.bool(null, Prefs.KEY_HIDE_VIEWS) && VIEW_RULES.any { path.startsWith(it) }) return "views"
-        if (Prefs.bool(null, Prefs.KEY_HIDE_STORY_VIEWS) && path.startsWith(STORY_VIEW_REPORT)) return "story views"
-        if (Prefs.bool(null, Prefs.KEY_HIDE_PROFILE_VIEWS) && path.startsWith(PROFILE_VIEW_REPORT)) return "profile views"
+        // Ghost mode: every report of me being here, whatever the single switches say.
+        val ghost = Prefs.isGhost(null)
+        if ((ghost || Prefs.bool(null, Prefs.KEY_HIDE_ONLINE_STATUS)) && ONLINE_RULES.any { path.startsWith(it) }) return "online"
+        if ((ghost || Prefs.bool(null, Prefs.KEY_HIDE_VIEWS)) && VIEW_RULES.any { path.startsWith(it) }) return "views"
+        if ((ghost || Prefs.bool(null, Prefs.KEY_HIDE_STORY_VIEWS)) && path.startsWith(STORY_VIEW_REPORT)) return "story views"
+        if ((ghost || Prefs.bool(null, Prefs.KEY_HIDE_PROFILE_VIEWS)) && path.startsWith(PROFILE_VIEW_REPORT)) return "profile views"
+        if (ghost && GHOST_RULES.any { path.startsWith(it) }) return "ghost"
         return null
     }
+
+    /** Ghost mode only: reports that say I'm around (activity / location pings). */
+    private val GHOST_RULES = listOf("activity/detect/", "tiktok/v1/activity_status/report")
 
     // Paths observed on TikTok 47.7.3 (see the netlog switch above).
     //

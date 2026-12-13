@@ -127,19 +127,19 @@ fun BentoTile(
     background: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(22.dp)
     val cs = MaterialTheme.colorScheme
-    // Off / dim: the color fades out, so on and off read at a glance.
-    val wash by animateFloatAsState(if (dim) 0.07f else if (Neon.isDark) 0.34f else 0.22f, tween(300), label = "wash")
-    val edge by animateFloatAsState(if (dim) 0.12f else 0.55f, tween(300), label = "edge")
+    // Nexus panel: light falls from the top edge in the tile's color; off / dim tiles go dark and quiet.
+    val wash by animateFloatAsState(if (dim) 0.03f else if (Neon.isDark) 0.24f else 0.14f, tween(300), label = "wash")
+    val edge by animateFloatAsState(if (dim) 0.10f else 0.65f, tween(300), label = "edge")
     Box(
         modifier.height(height)
-            .then(if (Neon.glow && !dim) Modifier.shadow(16.dp, shape, clip = false, ambientColor = accent, spotColor = accent) else Modifier)
+            .then(if (Neon.glow && !dim) Modifier.shadow(12.dp, shape, clip = false, ambientColor = accent, spotColor = accent) else Modifier)
             .clip(shape)
             .background(cs.surfaceContainerHigh)
-            .background(Brush.linearGradient(listOf(accent.copy(alpha = wash), accent.copy(alpha = 0.03f)),
-                start = Offset.Zero, end = Offset(600f, 600f)))
-            .border(1.dp, Brush.linearGradient(listOf(accent.copy(alpha = edge), accent.copy(alpha = 0.04f))), shape)
+            .background(Brush.verticalGradient(listOf(accent.copy(alpha = wash), accent.copy(alpha = 0.0f))))
+            .border(1.dp, Brush.verticalGradient(listOf(accent.copy(alpha = edge), accent.copy(alpha = 0.04f))), shape)
+            .hudCorners(accent.copy(alpha = edge * 0.9f), len = 8.dp, inset = 6.dp)
             .pressable(onClick = onClick)
     ) {
         background?.invoke(this)
@@ -150,9 +150,11 @@ fun BentoTile(
 /** Big round icon at the top-start of a tile. */
 @Composable
 private fun TileIcon(icon: ImageVector, accent: Color) {
-    Box(Modifier.size(42.dp).clip(CircleShape).background(accent.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
-        Icon(icon, null, tint = accent, modifier = Modifier.size(24.dp))
-    }
+    Box(
+        Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(accent.copy(alpha = 0.16f))
+            .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(13.dp)),
+        contentAlignment = Alignment.Center
+    ) { Icon(icon, null, tint = accent, modifier = Modifier.size(23.dp)) }
 }
 
 /** A switch bound to a pref, sized for tiles. */
@@ -307,8 +309,8 @@ fun RowScope.SwitchTile(icon: ImageVector, title: String, key: String, accent: C
         Box(Modifier.align(Alignment.TopEnd)) { TilePill(on, accent) }
         Column(Modifier.align(Alignment.BottomStart)) {
             Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(sub ?: L.t(if (on) R.string.state_on else R.string.state_off), fontSize = 11.5.sp, color = if (on) accent else Subtle,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (sub != null) Text(sub, fontSize = 11.5.sp, color = if (on) accent else Subtle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            HudLabel((if (on) "● " else "○ ") + L.t(if (on) R.string.state_on else R.string.state_off), color = if (on) accent else Subtle)
         }
     }
 }

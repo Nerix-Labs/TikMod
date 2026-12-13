@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "4.12.0",
+      "date": "2026-12-13",
+      "apk": "https://github.com/Nerix-Labs/TikMod/releases/download/v4.12.0/TikMod-4.12.0.apk",
+      "notes": "- Beta: please report problems from About > Report a bug\n- A whole new look and icon: a control console, one-tap modes, a dock with five places\n- Ghost mode: nobody sees you online, typing, reading, viewing stories, profiles or videos\n- Invisible LIVEs: they play in TikMod's player without entering the room\n- Private LIVEs too (opt-in): your sign-in stays on the phone, encrypted in hardware\n- Keep this TikTok version: the Play Store can't update TikTok\n- LIVE recordings no longer freeze when the stream changes quality; deleted messages always marked\n- Works on TikTok 48.1.4",
+      "size": 32367234,
+      "sha256": "c81a05dad841c040e872a038bd87f8cd4a1bcb3af61fc94c8957f7dbe0a0e4a5",
+      "beta": true
+    },
+    {
       "version": "4.11.0",
       "date": "2026-12-13",
       "apk": "https://github.com/Nerix-Labs/TikMod/releases/download/v4.11.0/TikMod-4.11.0.apk",

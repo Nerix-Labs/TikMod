@@ -11,8 +11,8 @@ android {
         applicationId = "com.mts.tikmod"
         minSdk = 24
         targetSdk = 35
-        versionCode = 19
-        versionName = "4.11.0"
+        versionCode = 20
+        versionName = "4.12.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -47,6 +47,10 @@ dependencies {
     implementation("org.luckypray:dexkit:2.0.7")
     // Live captions: on-device translation when Google's web endpoints fail (models are downloaded on first use).
     implementation("com.google.mlkit:translate:17.0.3")
+    // Ghost mode: TikMod's own LIVE player (HLS, so H.265 streams play too), never entering the room.
+    implementation("androidx.media3:media3-exoplayer:1.8.0")
+    implementation("androidx.media3:media3-exoplayer-hls:1.8.0")
+    implementation("androidx.media3:media3-ui:1.8.0")
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)

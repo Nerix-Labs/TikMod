@@ -67,8 +67,12 @@ class AntiRecallHook : BaseHook() {
                         // Only un-hide when we can show the original. Otherwise the server's placeholder
                         // (type 1805, empty content) would render as "message type not supported".
                         ensureLoaded()
-                        val key = param.thisObject?.let { keyOf(it) } ?: return
-                        if (cache.containsKey(key)) param.result = false
+                        val msg = param.thisObject ?: return
+                        val key = keyOf(msg) ?: return
+                        if (cache.containsKey(key)) {
+                            param.result = false
+                            runCatching { onRecalled(msg, key) }
+                        }
                     }
                 })
             }
@@ -125,6 +129,7 @@ class AntiRecallHook : BaseHook() {
             cache[key] = original
             dirty = true
             scheduleSave()
+            rememberText(original)
         }
         if (logged.add(key)) {
             val nowType = runCatching { XposedBridge.invokeOriginalMethod(param.method.declaringClass.getDeclaredMethod("getMsgType"), msg, null) }.getOrNull()
@@ -134,6 +139,45 @@ class AntiRecallHook : BaseHook() {
         if (original == null) return
         param.result = tagged(original.content, original.recalledAt)
         if (Prefs.isSaveDeletedMedia(null) && savedMedia.add(key)) saveMedia(original.content)
+    }
+
+    private val flipped: MutableMap<Any, Boolean> = Collections.synchronizedMap(java.util.WeakHashMap())
+
+    /**
+     * A message we can restore was just reported deleted. Done here (not only in getContent) because TikTok 48
+     * parses a message's content once and keeps the result on the message (localCache): a message deleted while
+     * the chat is open never calls getContent() again, so the restored text showed without its mark.
+     *  - the deletion time is recorded right away (and saved), so the mark survives restarts;
+     *  - the message's parsed-content cache is dropped, so the next bind reads getContent() — which carries the mark;
+     *  - the original text is handed to [DeletedBubble] as a fallback, for any other place that kept the text.
+     */
+    private fun onRecalled(msg: Any, key: String) {
+        if (flipped.put(msg, true) != null) return
+        var o = cache[key] ?: return
+        if (o.recalledAt < 0) {
+            o = o.copy(recalledAt = minuteNow())
+            cache[key] = o
+            dirty = true
+            scheduleSave()
+        }
+        rememberText(o)
+        runCatching { (XposedHelpers.getObjectField(msg, "localCache") as? android.util.SparseArray<*>)?.clear() }
+    }
+
+    private fun minuteNow(): Int {
+        val now = java.util.Calendar.getInstance()
+        return now.get(java.util.Calendar.HOUR_OF_DAY) * 60 + now.get(java.util.Calendar.MINUTE)
+    }
+
+    private fun textOf(content: String): String =
+        runCatching { JSONObject(content).optString("text", "") }.getOrDefault("").removePrefix(DeletedBubble.MARK).trim()
+
+    /** Fallback mark by text, only for texts no other cached message has (so "ok" in another chat isn't marked). */
+    private fun rememberText(o: Original) {
+        val text = textOf(o.content)
+        if (text.isEmpty()) return
+        val same = cache.values.count { it.content.contains(text.take(40)) && textOf(it.content) == text }
+        if (same <= 1) DeletedBubble.remember(text, o.recalledAt)
     }
 
     /** Original isRecalled() (our hook makes it return false). */
@@ -176,6 +220,7 @@ class AntiRecallHook : BaseHook() {
                 val o = json.optJSONObject(k) ?: return@forEach
                 cache.putIfAbsent(k, Original(o.optString("c"), o.optInt("t"), o.optInt("r", -1)))
             }
+            cache.values.filter { it.recalledAt >= 0 }.forEach { rememberText(it) }
             XLog.log("AntiRecall: loaded ${cache.size} cached messages")
         }
     }

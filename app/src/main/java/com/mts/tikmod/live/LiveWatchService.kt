@@ -182,7 +182,7 @@ class LiveWatchService : Service() {
                     // Started from the TikMod app: look the stream up ourselves.
                     pendingStarts.incrementAndGet()
                     thread(name = "TikMod-RecordNow") {
-                        val room = runCatching { LiveApi.fetch(handle, Prefs.liveQuality(this, handle)) }.getOrNull()
+                        val room = runCatching { LiveApi.fetch(handle, Prefs.liveQuality(this, handle), com.mts.tikmod.utils.SessionVault.get(this)) }.getOrNull()
                         when {
                             room == null -> TikModDownloader.toast(this, L.t(R.string.toast_user_not_found, handle))
                             !room.live || room.flvUrls.isEmpty() -> TikModDownloader.toast(this, L.t(R.string.toast_not_live, handle))
@@ -232,7 +232,7 @@ class LiveWatchService : Service() {
         for (rec in TikModDownloader.interruptedRecordings(this)) {
             val handle = rec.owner.trim().removePrefix("@").lowercase()
             val room = if (handle == "live" || handle.isBlank()) null
-            else runCatching { LiveApi.fetch(handle, Prefs.liveQuality(this, handle)) }.getOrNull()
+            else runCatching { LiveApi.fetch(handle, Prefs.liveQuality(this, handle), com.mts.tikmod.utils.SessionVault.get(this)) }.getOrNull()
             if (room != null && room.live && room.flvUrls.isNotEmpty() && !sessions.containsKey(handle)) {
                 XLog.log("AutoLive: @$handle is still live — continuing the interrupted recording")
                 TikModDownloader.toast(this, L.t(R.string.toast_rec_resuming, handle))
@@ -271,7 +271,7 @@ class LiveWatchService : Service() {
     }
 
     private fun check(handle: String) {
-        val room = LiveApi.fetch(handle, Prefs.liveQuality(this, handle))
+        val room = LiveApi.fetch(handle, Prefs.liveQuality(this, handle), com.mts.tikmod.utils.SessionVault.get(this))
         val st = state.getOrPut(handle) { JSONObject() }
         st.put("checked", System.currentTimeMillis()).remove("error")
         // Not visible to the web lookup (a private account): TikTok itself reports its LIVE (see foundInTikTok).
@@ -412,12 +412,14 @@ class LiveWatchService : Service() {
                     this, owner = handle, title = title.ifBlank { "LIVE @$handle" },
                     urls = {
                         if (firstUrls) { firstUrls = false; initialUrls }
-                        else runCatching { LiveApi.fetch(handle, Prefs.liveQuality(this, handle))?.flvUrls }.getOrNull()
+                        else runCatching { LiveApi.fetch(handle, Prefs.liveQuality(this, handle), com.mts.tikmod.utils.SessionVault.get(this))?.flvUrls }.getOrNull()
                             ?.takeIf { it.isNotEmpty() }
                             ?: tiktokUrls[handle]?.takeIf { it.isNotEmpty() } // private accounts: what TikTok last loaded
                             ?: initialUrls
                     },
                     isRunning = { alive && !s.stopped },
+                    // Public rooms: the API says when it's over. Private ones (not visible to it) never count as ended.
+                    isLive = { runCatching { LiveApi.fetch(handle, cookie = com.mts.tikmod.utils.SessionVault.get(this))?.live }.getOrNull()?.takeIf { !it && tiktokUrls[handle].isNullOrEmpty() }?.let { false } },
                     resume = resume,
                     roomId = roomId,
                     notifId = s.notifId,
@@ -530,14 +532,29 @@ class LiveWatchService : Service() {
         }
     }
 
+    private var wifiLock: android.net.wifi.WifiManager.WifiLock? = null
+
     private fun acquireWakeLock() {
-        if (wakeLock?.isHeld == true) return
-        wakeLock = getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TikMod:AutoLive").apply { setReferenceCounted(false); acquire(12 * 60 * 60 * 1000L) }
+        if (wakeLock?.isHeld != true) {
+            wakeLock = getSystemService(PowerManager::class.java)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TikMod:AutoLive").apply { setReferenceCounted(false); acquire(12 * 60 * 60 * 1000L) }
+        }
+        // With the screen off, Wi-Fi power saving delays packets for seconds at a time: the stream stutters and
+        // drops. Keep Wi-Fi fully awake while something records.
+        runCatching {
+            if (wifiLock?.isHeld != true) {
+                @Suppress("DEPRECATION")
+                val mode = if (android.os.Build.VERSION.SDK_INT >= 29) android.net.wifi.WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                    else android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF
+                wifiLock = applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)
+                    .createWifiLock(mode, "TikMod:AutoLive").apply { setReferenceCounted(false); acquire() }
+            }
+        }
     }
 
     private fun releaseWakeLock() {
         runCatching { if (wakeLock?.isHeld == true) wakeLock?.release() }
+        runCatching { if (wifiLock?.isHeld == true) wifiLock?.release() }
     }
 }
 
