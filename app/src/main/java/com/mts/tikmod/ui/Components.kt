@@ -205,6 +205,7 @@ fun GlassCard(modifier: Modifier = Modifier, glow: Boolean = false, padding: Dp 
             // An opaque base, so the glow shadow never shows through the tinted fill.
             .then(if (neon) Modifier.background(cs.surfaceContainer) else Modifier)
             .background(fill)
+            .hudCorners((accent ?: Neon.Cyan).copy(alpha = if (glow) 0.8f else 0.45f), len = 9.dp, inset = 7.dp)
             .then(if (spin == null) Modifier.border(1.dp, edge, shape) else Modifier.drawWithContent {
                 drawContent()
                 val a = spin.value
@@ -281,9 +282,11 @@ fun Tag(text: String, color: Color = when (text) { L.t(R.string.tag_new) -> Neon
 @Composable
 fun SectionLabel(text: String) {
     Row(Modifier.padding(start = 6.dp, top = 10.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp, color = Subtle)
+        Box(Modifier.size(6.dp).clip(CircleShape).background(Neon.Cyan))
+        Spacer(Modifier.width(8.dp))
+        Text(text.uppercase(), fontFamily = Mono, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f))
         Spacer(Modifier.width(10.dp))
-        Box(Modifier.weight(1f).height(1.dp).background(Brush.horizontalGradient(listOf(Edge, Color.Transparent))))
+        Box(Modifier.weight(1f).height(1.dp).background(Brush.horizontalGradient(listOf(Neon.Cyan.copy(alpha = 0.5f), Color.Transparent))))
     }
 }
 

@@ -1,12 +1,12 @@
 {
   "releases": [
     {
-      "version": "4.11.0",
+      "version": "4.12.0",
       "date": "2026-12-13",
-      "apk": "https://github.com/Nerix-Labs/TikMod/releases/download/v4.11.0/TikMod-4.11.0.apk",
-      "notes": "- Beta: please report problems from About > Report a bug\n- Crash guard: a feature that crashes a TikTok version switches itself off, comes back with the next update\n- Health page: what works on your TikTok version; a notification when an update stops something\n- Player rebuilt: speed, mute, background playback, auto-scroll, clean screen\n- TikTok's own Download button saves without a watermark; Wi-Fi only; files dated by post\n- Block TikTok from clipboard, location, contacts; clean links\n- Skip seen videos, caption language filter, LIVE audio only, widget, weekly report\n- Works on TikTok 48.1.4",
-      "size": 31468345,
-      "sha256": "fda327e57fd577b01ffd17bd2cbca0e48e00d266fa7504029a3bbc2f9ccccc8c",
+      "apk": "https://github.com/Nerix-Labs/TikMod/releases/download/v4.12.0/TikMod-4.12.0.apk",
+      "notes": "- Beta: please report problems from About > Report a bug\n- A whole new look and icon: a control console, one-tap modes, a dock with five places\n- Ghost mode: nobody sees you online, typing, reading, viewing stories, profiles, videos or LIVEs\n- Private LIVEs too (opt-in): your sign-in stays on the phone, encrypted in hardware\n- Keep this TikTok version: the Play Store can't update TikTok\n- Crash guard and Health page: a feature that crashes TikTok switches itself off\n- Background playback, auto-scroll, clean screen; TikTok's Download button saves without a watermark\n- Block clipboard, location, contacts; clean links; skip seen videos; widget; weekly report\n- Steadier LIVE recording; deleted messages always marked\n- Works on TikTok 48.1.4",
+      "size": 32367234,
+      "sha256": "3e62d3d8d99d6580eac282f63a83cd7d0fea6ea26a0506b34d73e17654844a7c",
       "beta": true
     },
     {

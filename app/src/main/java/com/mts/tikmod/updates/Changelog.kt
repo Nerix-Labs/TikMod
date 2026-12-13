@@ -18,6 +18,24 @@ object Changelog {
 
     val versions: List<Version> = listOf(
         Version(
+            "4.12.0", "2026-12-13", listOf(
+                Item(Icons.Rounded.Hub, R.string.cl4120_design, R.string.cl4120_design_desc) { Neon.Cyan },
+                Item(Icons.Rounded.VisibilityOff, R.string.cl4120_ghost, R.string.cl4120_ghost_desc) { Neon.Violet },
+                Item(Icons.Rounded.EnhancedEncryption, R.string.cl4120_session, R.string.cl4120_session_desc) { Neon.Lime },
+                Item(Icons.Rounded.UpdateDisabled, R.string.cl4120_tt, R.string.cl4120_tt_desc) { Neon.Cyan },
+                Item(Icons.Rounded.FiberManualRecord, R.string.cl4120_rec, R.string.cl4120_rec_desc) { Neon.Pink },
+                Item(Icons.Rounded.DeleteSweep, R.string.cl4120_deleted, R.string.cl4120_deleted_desc) { Neon.Violet },
+                // Also new for everyone coming from 4.10 (4.11 went out only as a short beta).
+                Item(Icons.Rounded.Shield, R.string.cl4110_guard, R.string.cl4110_guard_desc) { Neon.Lime },
+                Item(Icons.Rounded.HealthAndSafety, R.string.cl4110_health, R.string.cl4110_health_desc) { Neon.Lime },
+                Item(Icons.Rounded.PlayCircle, R.string.cl4110_player, R.string.cl4110_player_desc) { Neon.Cyan },
+                Item(Icons.Rounded.Download, R.string.cl4110_download, R.string.cl4110_download_desc) { Neon.Cyan },
+                Item(Icons.Rounded.ContentPasteOff, R.string.cl4110_privacy, R.string.cl4110_privacy_desc) { Neon.Violet },
+                Item(Icons.Rounded.FilterList, R.string.cl4110_feed, R.string.cl4110_feed_desc) { Neon.Amber },
+                Item(Icons.Rounded.Widgets, R.string.cl4110_widget, R.string.cl4110_widget_desc) { Neon.Pink },
+            )
+        ),
+        Version(
             "4.11.0", "2026-12-13", listOf(
                 Item(Icons.Rounded.Shield, R.string.cl4110_guard, R.string.cl4110_guard_desc) { Neon.Lime },
                 Item(Icons.Rounded.HealthAndSafety, R.string.cl4110_health, R.string.cl4110_health_desc) { Neon.Lime },

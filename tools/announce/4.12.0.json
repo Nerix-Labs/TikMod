@@ -1,0 +1,107 @@
+{
+  "en": {
+    "badge": {
+      "e": "🧪",
+      "id": ""
+    },
+    "title": "TikMod 4.12.0 — Beta",
+    "summary": "A whole new TikMod. Built to survive TikTok updates.",
+    "bullets": [
+      {
+        "icon": {
+          "e": "✨",
+          "id": ""
+        },
+        "text": "New look and new icon: a control console"
+      },
+      {
+        "icon": {
+          "e": "👻",
+          "id": ""
+        },
+        "text": "Ghost mode: nobody sees you online, reading, watching or in a LIVE"
+      },
+      {
+        "icon": {
+          "e": "🔐",
+          "id": ""
+        },
+        "text": "Private LIVEs too, with your consent, encrypted on the phone"
+      },
+      {
+        "icon": {
+          "e": "🧷",
+          "id": ""
+        },
+        "text": "Keep a TikTok version that works: no Play Store updates"
+      },
+      {
+        "icon": {
+          "e": "🛡",
+          "id": ""
+        },
+        "text": "Crash guard + Health page: TikTok updates won't break it"
+      },
+      {
+        "icon": {
+          "e": "🎧",
+          "id": ""
+        },
+        "text": "Background play, no-watermark Download button, steadier LIVE recording"
+      }
+    ]
+  },
+  "he": {
+    "badge": {
+      "e": "🧪",
+      "id": ""
+    },
+    "title": "TikMod 4.12.0 — בטא",
+    "summary": "TikMod חדש לגמרי. בנוי לשרוד עדכונים של טיקטוק.",
+    "bullets": [
+      {
+        "icon": {
+          "e": "✨",
+          "id": ""
+        },
+        "text": "מראה חדש ואייקון חדש: קונסולת שליטה"
+      },
+      {
+        "icon": {
+          "e": "👻",
+          "id": ""
+        },
+        "text": "מצב רפאים: אף אחד לא רואה שאתם מחוברים, קוראים, צופים או בלייב"
+      },
+      {
+        "icon": {
+          "e": "🔐",
+          "id": ""
+        },
+        "text": "גם לייבים פרטיים, באישורכם, מוצפן בטלפון"
+      },
+      {
+        "icon": {
+          "e": "🧷",
+          "id": ""
+        },
+        "text": "שמירה על גרסת טיקטוק שעובדת: בלי עדכונים מ-Play"
+      },
+      {
+        "icon": {
+          "e": "🛡",
+          "id": ""
+        },
+        "text": "שומר קריסות ועמוד בריאות: עדכוני טיקטוק לא ישברו אותו"
+      },
+      {
+        "icon": {
+          "e": "🎧",
+          "id": ""
+        },
+        "text": "ניגון ברקע, הורדה בלי סימן מים, הקלטת לייב יציבה יותר"
+      }
+    ]
+  },
+  "footer": "Works on TikTok 48.1.4 · עובד על טיקטוק 48.1.4"
+}

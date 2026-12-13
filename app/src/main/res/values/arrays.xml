@@ -4,5 +4,8 @@
         <item>com.zhiliaoapp.musically</item>
         <item>com.ss.android.ugc.trill</item>
         <item>com.zhiliaoapp.musically.go</item>
+        <!-- Optional, for "Keep this TikTok version": Android itself and the Play Store -->
+        <item>android</item>
+        <item>com.android.vending</item>
     </string-array>
 </resources>

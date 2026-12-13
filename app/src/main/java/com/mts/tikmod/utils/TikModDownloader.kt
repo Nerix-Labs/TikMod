@@ -432,7 +432,11 @@ object TikModDownloader {
 
             captureLive(
                 ctx, owner = live.owner.ifBlank { live.roomId }, title = live.title,
-                urls = { live.urls },
+                urls = {
+                    runCatching { LiveApi.fetch(live.owner)?.flvUrls }.getOrNull()?.takeIf { it.isNotEmpty() && live.owner.isNotBlank() }
+                        ?: live.urls
+                },
+                isLive = { if (live.owner.isBlank()) null else runCatching { LiveApi.fetch(live.owner)?.live }.getOrNull() },
                 isRunning = { localRecording },
                 onConn = { liveConn = it },
                 onProgress = { dur, bytes ->
@@ -475,7 +479,8 @@ object TikModDownloader {
         maxEmptySegments: Int = 5,
         resume: Interrupted? = null,
         roomId: String? = null,
-        notifId: Int? = null
+        notifId: Int? = null,
+        isLive: () -> Boolean? = { null }
     ): LiveResult? {
         val ctx = context.applicationContext ?: context
         // Continuing an interrupted recording: same temp file, same final name, the clock goes on.
@@ -489,7 +494,7 @@ object TikModDownloader {
             File(temp.path + ".json").writeText(JSONObject().put("owner", owner).put("title", title).put("base", baseName).toString())
         }
         try {
-            return recordAndSave(ctx, temp, baseName, owner, title, urls, isRunning, onConn, onProgress, onSaving, maxFailures, maxEmptySegments, existing, roomId, notifId)
+            return recordAndSave(ctx, temp, baseName, owner, title, urls, isRunning, onConn, onProgress, onSaving, maxFailures, maxEmptySegments, existing, roomId, notifId, isLive)
         } finally {
             activeLiveTemps.remove(temp.absolutePath)
         }
@@ -503,7 +508,8 @@ object TikModDownloader {
         onProgress: (Long, Long) -> Unit, onSaving: () -> Unit, maxFailures: Int, maxEmptySegments: Int,
         existing: FlvRemuxer.Existing? = null,
         roomId: String? = null,
-        notifId: Int? = null
+        notifId: Int? = null,
+        isLive: () -> Boolean? = { null }
     ): LiveResult? {
         var writer: FlvRemuxer.Writer? = null
         // Wall clock -> video time, about once a second: lines the chat (timed by wall clock in TikTok) up with the video.
@@ -512,16 +518,27 @@ object TikModDownloader {
         var emptySegments = 0
         var urlIndex = 0
         var currentUrls = urls()
+        // A LIVE drops for many reasons that aren't its end (the host's phone switches networks, the CDN node
+        // restarts, a signed URL expires, our Wi-Fi naps): keep trying for [PATIENCE_MS] after the last data, with
+        // growing pauses, before calling it over. A check that says the LIVE has ended stops right away.
+        var lastDataAt = System.currentTimeMillis()
+        var backoff = 1000L
 
         java.io.FileOutputStream(temp, existing != null).buffered(256 * 1024).use { out ->
             if (existing != null) writer = FlvRemuxer.Writer(out, existing.hasAudio, existing.hasVideo, existing)
-            while (isRunning() && failures < maxFailures && emptySegments < maxEmptySegments) {
-                if (currentUrls.isEmpty()) { currentUrls = urls(); if (currentUrls.isEmpty()) { failures++; Thread.sleep(3000); continue } }
+            while (isRunning() && emptySegments < maxEmptySegments) {
+                val quiet = System.currentTimeMillis() - lastDataAt
+                if (failures >= maxFailures && quiet > PATIENCE_MS) break
+                if (failures >= 2 && isLive() == false) { XLog.log("LiveRecorder[$owner]: the LIVE has ended"); break }
+                if (currentUrls.isEmpty()) {
+                    currentUrls = urls(); urlIndex = 0
+                    if (currentUrls.isEmpty()) { failures++; sleepWhile(isRunning, 3000); continue }
+                }
                 val url = currentUrls[urlIndex % currentUrls.size]
                 var tagsThisSegment = 0
                 var conn: HttpURLConnection? = null
                 try {
-                    conn = open(url, readTimeoutMs = 20_000, live = true)
+                    conn = open(url, readTimeoutMs = 15_000, live = true)
                     onConn(conn)
                     if (conn.responseCode !in 200..299) throw IllegalStateException("HTTP ${conn.responseCode}")
                     conn.inputStream.use { input ->
@@ -530,31 +547,43 @@ object TikModDownloader {
                         val w = writer ?: FlvRemuxer.Writer(out, reader.hasAudio, reader.hasVideo).also { writer = it }
                         w.startSegment()
                         var lastUi = 0L
+                        var lastProgressAt = System.currentTimeMillis()
+                        var lastDur = w.durationMs
                         while (isRunning()) {
                             val tag = reader.next() ?: break
                             w.write(tag)
                             tagsThisSegment++
-                            failures = 0
                             val now = System.currentTimeMillis()
+                            if (w.durationMs > lastDur) {
+                                lastDur = w.durationMs; lastProgressAt = now
+                                failures = 0; backoff = 1000L; lastDataAt = now
+                            } else if (now - lastProgressAt > STALL_MS) {
+                                // Bytes keep coming but the picture doesn't move (a frozen CDN edge): reconnect.
+                                throw IllegalStateException("stalled for ${STALL_MS / 1000}s")
+                            }
                             if (now - lastUi > 1000) { lastUi = now; onProgress(w.durationMs, w.bytes); anchors.add(longArrayOf(now, w.durationMs)) }
                         }
                     }
                 } catch (t: Throwable) {
                     if (!isRunning()) break
                     failures++
-                    urlIndex++
-                    if (failures % 2 == 0) currentUrls = urls() // signed URLs can expire: refresh
-                    XLog.log("LiveRecorder[$owner]: reconnect #$failures (${t.message})")
+                    // Same URL once more first (most drops are momentary), then the next one, with fresh URLs
+                    // (signed URLs expire) from the second failure on.
+                    if (failures >= 2) { currentUrls = urls().ifEmpty { currentUrls }; urlIndex = if (failures % 3 == 0) urlIndex + 1 else 0 }
+                    XLog.log("LiveRecorder[$owner]: reconnect #$failures in ${backoff}ms (${t.message})")
                 } finally {
                     runCatching { conn?.disconnect() }
                     onConn(null)
                 }
                 if (isRunning()) {
                     if (tagsThisSegment == 0) emptySegments++ else emptySegments = 0
-                    Thread.sleep(1200)
+                    sleepWhile(isRunning, backoff)
+                    backoff = (backoff * 2).coerceAtMost(15_000L)
                 }
             }
+            out.flush()
         }
+        writer?.let { if (it.configChanges > 0) XLog.log("LiveRecorder[$owner]: stream settings changed ${it.configChanges}× (kept decodable)") }
         val durationMs = writer?.durationMs ?: 0L
         onSaving()
 
@@ -564,6 +593,15 @@ object TikModDownloader {
             return null
         }
         return saveLiveFile(ctx, temp, baseName, owner, title, durationMs, roomId, anchors, notifId)
+    }
+
+    private const val PATIENCE_MS = 120_000L
+    private const val STALL_MS = 25_000L
+
+    /** Sleeps up to [ms], waking early when the recording is stopped. */
+    private fun sleepWhile(isRunning: () -> Boolean, ms: Long) {
+        val until = System.currentTimeMillis() + ms
+        while (isRunning() && System.currentTimeMillis() < until) Thread.sleep(200)
     }
 
     /** A recording that was cut off (process killed, module updated) and is still in the cache. */

@@ -138,6 +138,10 @@ object FlvRemuxer {
         private var wroteVideoCfg = resumed
         private var wroteAudioCfg = resumed
         private val pendingConfigs = ArrayList<Tag>()
+        private var lastVideoCfg: ByteArray? = null
+        private var lastAudioCfg: ByteArray? = null
+        /** How many times the stream's video configuration changed (resolution / encoder restart). */
+        var configChanges = 0; private set
 
         init {
             if (!resumed) {
@@ -161,11 +165,20 @@ object FlvRemuxer {
                 return
             }
             if (tag.isConfig) {
-                val already = if (tag.isVideo) wroteVideoCfg else wroteAudioCfg
-                if (!already) {
-                    if (tag.isVideo) wroteVideoCfg = true else wroteAudioCfg = true
-                    pendingConfigs += tag
+                // The first config of each kind is always written. A *different* one later (the streamer's encoder
+                // restarted, the resolution changed, a reconnect landed on another quality) is written too, right
+                // before the next frame: frames after it can't be decoded with the old one (frozen / broken picture).
+                // An identical repeat (every reconnect sends one) is dropped.
+                val last = if (tag.isVideo) lastVideoCfg else lastAudioCfg
+                if (last != null && last.contentEquals(tag.body)) return
+                if (tag.isVideo) {
+                    if (last != null) { configChanges++; waitingKey = true }
+                    lastVideoCfg = tag.body; wroteVideoCfg = true
+                } else {
+                    lastAudioCfg = tag.body; wroteAudioCfg = true
                 }
+                pendingConfigs.removeAll { it.isVideo == tag.isVideo }
+                pendingConfigs += tag
                 return
             }
             if (!tag.isVideo && !tag.isAudio) return
@@ -211,7 +224,7 @@ object FlvRemuxer {
 
     data class Result(val file: File, val mime: String, val durationMs: Long, val hasVideo: Boolean)
 
-    private enum class Codec(val sampleEntry: String, val configBox: String) {
+    internal enum class Codec(val sampleEntry: String, val configBox: String) {
         AVC("avc1", "avcC"), HEVC("hvc1", "hvcC")
     }
 
@@ -279,17 +292,39 @@ object FlvRemuxer {
             var pos = raf.filePointer
 
             // ---- pass 2: samples
+            var currentConfig: ByteArray? = videoConfig
+            var inband: ByteArray? = null
+            var configSwitches = 0
             input.inputStream().use { ins ->
                 val r = Reader(ins); r.readHeader()
                 while (true) {
                     val t = r.next() ?: break
-                    if (t.isConfig || t.isScript) continue
+                    if (t.isScript) continue
+                    if (t.isConfig) {
+                        if (t.isVideo && hasVideo) {
+                            val (c, payload) = videoConfigPayload(t.body)
+                            if (c == codec && payload.size > 6 && !payload.contentEquals(currentConfig)) {
+                                currentConfig = payload
+                                inband = paramSetNals(codec!!, payload)
+                                configSwitches++
+                            }
+                        }
+                        continue
+                    }
                     if (t.isVideo && hasVideo) {
                         val frame = videoFrame(t.body) ?: continue
                         val (start, cts) = frame
-                        val len = t.body.size - start
+                        var len = t.body.size - start
                         if (len <= 0) continue
-                        buffered.write(t.body, start, len)
+                        // After a config change, the new parameter sets (SPS/PPS, VPS for H.265) ride in front of the
+                        // next key frame: decoders switch to them there, instead of decoding new frames with old ones.
+                        val prefix = inband
+                        if (prefix != null && t.isKeyFrame) {
+                            buffered.write(prefix)
+                            len += prefix.size
+                            inband = null
+                        }
+                        buffered.write(t.body, start, t.body.size - start)
                         video.offsets.add(pos); video.sizes.add(len)
                         video.dts.add(t.timestamp); video.cts.add(cts.toInt())
                         if (t.isKeyFrame) video.keys.add(video.count)
@@ -501,6 +536,39 @@ object FlvRemuxer {
     private fun fullBox(type: String, version: Int, flags: Int, body: DataOutputStream.() -> Unit) = box(type) {
         writeInt((version shl 24) or (flags and 0xffffff)); body()
     }
+
+    /**
+     * The parameter sets of a decoder configuration record (avcC / hvcC) as length-prefixed NAL units, the
+     * format of the samples themselves (prefix size from the record: almost always 4 bytes).
+     */
+    internal fun paramSetNals(codec: Codec, cfg: ByteArray): ByteArray? = runCatching {
+        val out = ByteArrayOutputStream()
+        val lenSize: Int
+        val nals = ArrayList<ByteArray>()
+        fun u16(i: Int) = (cfg.u8(i) shl 8) or cfg.u8(i + 1)
+        if (codec == Codec.AVC) {
+            lenSize = (cfg.u8(4) and 3) + 1
+            var i = 5
+            val sps = cfg.u8(i) and 0x1f; i++
+            repeat(sps) { val n = u16(i); nals += cfg.copyOfRange(i + 2, i + 2 + n); i += 2 + n }
+            val pps = cfg.u8(i); i++
+            repeat(pps) { val n = u16(i); nals += cfg.copyOfRange(i + 2, i + 2 + n); i += 2 + n }
+        } else {
+            lenSize = (cfg.u8(21) and 3) + 1
+            var i = 22
+            val arrays = cfg.u8(i); i++
+            repeat(arrays) {
+                i++ // NAL type
+                val count = u16(i); i += 2
+                repeat(count) { val n = u16(i); nals += cfg.copyOfRange(i + 2, i + 2 + n); i += 2 + n }
+            }
+        }
+        for (nal in nals) {
+            for (b in lenSize - 1 downTo 0) out.write((nal.size ushr (8 * b)) and 0xff)
+            out.write(nal)
+        }
+        out.toByteArray().takeIf { it.isNotEmpty() }
+    }.getOrNull()
 
     /** Codec + raw decoder configuration record (avcC/hvcC payload) of a video sequence header. */
     private fun videoConfigPayload(body: ByteArray): Pair<Codec?, ByteArray> {

@@ -159,6 +159,10 @@ object Prefs {
     const val KEY_WEEKLY_REPORT = "key_weekly_report"           // a notification with the week in TikTok
     const val KEY_FEED_LANGS = "key_feed_langs"                 // feed: caption scripts to keep (empty = all)
     const val KEY_BLOCK_LIVE_GIFTS = "key_block_live_gifts"
+    const val KEY_LIVE_USE_SESSION = "key_live_use_session"     // consent: TikMod may use my TikTok sign-in for private LIVEs
+    const val KEY_GHOST_MODE = "key_ghost_mode"                 // master switch: nothing reports that I'm here
+    const val KEY_GHOST_LIVE = "key_ghost_live"                 // LIVEs open in TikMod's invisible player, never entered
+    const val KEY_BLOCK_TT_UPDATES = "key_block_tt_updates"     // Play Store may not update TikTok
 
     // "Stop the addiction" (Focus mode): what the For You feed may show, and when (see focus/Focus.kt)
     const val KEY_FOCUS_ON = "key_focus_on"                     // manual switch
@@ -272,6 +276,10 @@ object Prefs {
         KEY_WEEKLY_REPORT to true,
         KEY_FEED_LANGS to "",
         KEY_BLOCK_LIVE_GIFTS to true,
+        KEY_LIVE_USE_SESSION to false,
+        KEY_GHOST_MODE to false,
+        KEY_GHOST_LIVE to true,
+        KEY_BLOCK_TT_UPDATES to false,
         KEY_FOCUS_ON to false,
         KEY_FOCUS_SCHEDULE to false,
         KEY_FOCUS_FROM to "16:00",
@@ -546,8 +554,11 @@ object Prefs {
     fun isDisableAutoPause(context: Context? = null) = bool(context, KEY_DISABLE_AUTO_PAUSE)
     fun isBlockLiveGifts(context: Context? = null) = bool(context, KEY_BLOCK_LIVE_GIFTS)
     fun isDisableReadReceipts(context: Context? = null) = getReadReceiptsMode(context) != READ_RECEIPTS_MODE_NORMAL
-    fun getReadReceiptsMode(context: Context? = null) = string(context, KEY_READ_RECEIPTS_MODE)
-    fun isDisableTypingIndicator(context: Context? = null) = bool(context, KEY_DISABLE_TYPING_INDICATOR)
+    fun isGhost(context: Context? = null) = bool(context, KEY_GHOST_MODE)
+    /** Ghost mode: nothing is marked read, whatever the chosen mode. */
+    fun getReadReceiptsMode(context: Context? = null) =
+        if (bool(context, KEY_GHOST_MODE)) READ_RECEIPTS_MODE_ALWAYS_BLOCK else string(context, KEY_READ_RECEIPTS_MODE)
+    fun isDisableTypingIndicator(context: Context? = null) = bool(context, KEY_DISABLE_TYPING_INDICATOR) || bool(context, KEY_GHOST_MODE)
     fun isBlockAnalytics(context: Context? = null) = bool(context, KEY_BLOCK_ANALYTICS)
     fun isUnlockHDUploads(context: Context? = null) = bool(context, KEY_UNLOCK_HD_UPLOADS)
     fun isUnrestrictAudio(context: Context? = null) = bool(context, KEY_UNRESTRICT_AUDIO)

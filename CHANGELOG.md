@@ -2,6 +2,31 @@
 
 All notable changes to TikMod. Versions follow [semantic versioning](https://semver.org).
 
+## 4.12.0 — 2026-12-13 (Beta)
+
+### Added
+- **A whole new TikMod ("Nexus").** New app icon (adaptive, with a themed-icon layer). Home is a control console:
+  the system read-out (module, TikTok version and whether it's checked, features, ghost mode), one-tap **modes**
+  that say what they do (ghost, auto LIVE recording, no ads, dynamic stop), and every place with what's inside it.
+  A floating dock with five places: Home, Media (downloads, stories, watch history), LIVE, Stealth, Feed.
+- **Ghost mode** (Stealth): one switch hides online status, "typing…", read receipts, story and profile views,
+  video views and TikTok's activity heartbeat. **Invisible LIVEs**: a LIVE opened in TikTok plays in TikMod's own
+  player (Media3) without the room ever being entered, so the host and viewers don't see you and the count doesn't
+  move. "Watch invisibly" by channel name, and from any live channel in the LIVE tab.
+- **Private LIVEs too** (LIVE tab, opt-in): with your consent TikMod uses your TikTok sign-in to find and record LIVEs
+  of private accounts you follow. The sign-in is stored only on the phone, AES-256-GCM with a key in the Android
+  Keystore, excluded from backups, sent only to tiktok.com; turning it off deletes it and its key at once.
+- **Keep this TikTok version** (Settings): stops the Play Store from installing TikTok updates (needs "System
+  Framework" or "Google Play Store" ticked for TikMod in LSPosed), shows whether your version is checked and when a
+  newer checked one exists, with a shortcut to the Play Store page.
+
+### Fixed
+- LIVE recordings froze or broke when the stream switched quality or restarted its encoder mid-way (new SPS/PPS
+  were dropped); they're now carried into the file. Drops are retried with backoff for up to 2 minutes, a stalled
+  stream reconnects, a Wi-Fi lock keeps the connection up with the screen off.
+- A message deleted while the chat was open showed without the "deleted" mark (TikTok 48 caches the parsed
+  message); it's now marked.
+
 ## 4.11.0 — 2026-12-13 (Beta)
 
 ### Added

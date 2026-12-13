@@ -86,4 +86,38 @@ class FlvRemuxerTest {
         println("mp4 duration=${res.durationMs}ms size=${target.length()}")
         assertTrue(kotlin.math.abs(res.durationMs - totalMs) < 1500)
     }
+
+    /**
+     * The streamer's encoder restarts mid-LIVE with new parameter sets (or a reconnect lands on another quality):
+     * the new config must reach the file, and the MP4 must carry the new SPS/PPS in front of the next key frame.
+     */
+    @Test
+    fun videoConfigChangeMidStream() {
+        fun avcC(sps: ByteArray, pps: ByteArray) = byteArrayOf(1, 0x64, 0, 0x1f, 0xFF.toByte(), 0xE1.toByte(), 0, sps.size.toByte()) + sps +
+            byteArrayOf(1, 0, pps.size.toByte()) + pps
+        fun cfgTag(c: ByteArray) = FlvRemuxer.Tag(9, 0, byteArrayOf(0x17, 0, 0, 0, 0) + c)
+        fun frame(ts: Long, key: Boolean) = FlvRemuxer.Tag(9, ts, byteArrayOf(if (key) 0x17 else 0x27, 1, 0, 0, 0, 0, 0, 0, 3, 0x65, 0x11, 0x22))
+        val spsA = byteArrayOf(0x67, 1, 2, 3); val ppsA = byteArrayOf(0x68, 9)
+        val spsB = byteArrayOf(0x67, 7, 7, 7, 7); val ppsB = byteArrayOf(0x68, 8, 8)
+        val dir = File(System.getProperty("java.io.tmpdir"), "tikmod_cfg_${System.nanoTime()}").apply { mkdirs() }
+        val flv = File(dir, "cfg.flv")
+        flv.outputStream().buffered().use { out ->
+            val w = FlvRemuxer.Writer(out, hasAudio = false, hasVideo = true)
+            w.startSegment()
+            w.write(cfgTag(avcC(spsA, ppsA)))
+            for (i in 0 until 30) w.write(frame(i * 33L, i % 10 == 0))
+            w.write(cfgTag(avcC(spsA, ppsA))) // identical repeat: dropped
+            w.write(cfgTag(avcC(spsB, ppsB))) // real change
+            w.write(frame(30 * 33L, false))   // a delta frame before the next key frame can't be decoded: skipped
+            for (i in 31 until 60) w.write(frame(i * 33L, i % 10 == 0))
+            assertTrue(w.configChanges == 1)
+        }
+        val configs = flv.inputStream().use { ins -> val r = FlvRemuxer.Reader(ins); r.readHeader(); generateSequence { r.next() }.count { it.isConfig } }
+        assertTrue("both configs in the clean FLV, got $configs", configs == 2)
+        val mp4 = FlvRemuxer.toMp4(flv, dir).file.readBytes()
+        val inband = byteArrayOf(0, 0, 0, spsB.size.toByte()) + spsB + byteArrayOf(0, 0, 0, ppsB.size.toByte()) + ppsB + byteArrayOf(0, 0, 0, 3, 0x65)
+        val found = (0..mp4.size - inband.size).any { i -> inband.indices.all { mp4[i + it] == inband[it] } }
+        assertTrue("new SPS/PPS in front of the key frame", found)
+        dir.deleteRecursively()
+    }
 }

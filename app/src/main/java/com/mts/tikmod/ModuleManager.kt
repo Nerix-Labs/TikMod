@@ -134,6 +134,8 @@ object ModuleManager {
             if (restartIfStale(activity)) return
             com.mts.tikmod.guard.Guard.onUi()
             com.mts.tikmod.utils.DevProbe.onResumed(activity)
+            com.mts.tikmod.utils.SessionShare.maybeShare(activity)
+            if (activity.javaClass.name.contains("LivePlay")) com.mts.tikmod.utils.MediaContext.liveActivity = java.lang.ref.WeakReference(activity)
             applyAllHooks(classLoader, activity)
 
             if (Prefs.isUnrestrictAll(activity)) {

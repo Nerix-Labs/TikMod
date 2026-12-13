@@ -31,6 +31,14 @@ class TikModProvider : ContentProvider() {
      * The provider is exported so the hooked TikTok can reach it, which means any app could call it too (read
      * settings, start recordings, reset discovery). Only TikMod itself and TikTok are answered.
      */
+    /** Play Store and Android itself may only ask one thing: whether TikTok updates are blocked. */
+    private fun updateAskerAllowed(): Boolean {
+        val uid = Binder.getCallingUid()
+        if (uid == Process.SYSTEM_UID) return true
+        val pkgs = runCatching { context?.packageManager?.getPackagesForUid(uid) }.getOrNull() ?: return false
+        return "com.android.vending" in pkgs
+    }
+
     private fun callerAllowed(): Boolean {
         val uid = Binder.getCallingUid()
         if (uid == Process.myUid()) return true
@@ -44,6 +52,12 @@ class TikModProvider : ContentProvider() {
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
         return try {
             val ctx = context ?: return Bundle()
+            if (method == "update_block" && updateAskerAllowed()) {
+                return Bundle().apply {
+                    putBoolean("block", Prefs.bool(ctx, Prefs.KEY_BLOCK_TT_UPDATES))
+                    putStringArrayList("packages", ArrayList(com.mts.tikmod.utils.TikTokApps.ALL))
+                }
+            }
             if (!callerAllowed()) {
                 com.mts.tikmod.utils.XLog.log("Provider: refused '$method' from uid ${Binder.getCallingUid()}")
                 return Bundle()
@@ -58,6 +72,12 @@ class TikModProvider : ContentProvider() {
                         val lastPing = prefs.getLong("last_active_ping", 0L)
                         putBoolean("module_active", (System.currentTimeMillis() - lastPing) < 24 * 60 * 60 * 1000L)
                     }
+                }
+                // TikTok's sign-in, only with consent: kept encrypted in TikMod (utils/SessionVault). Never handed back.
+                "session_put" -> {
+                    val ok = Prefs.bool(ctx, Prefs.KEY_LIVE_USE_SESSION) && Binder.getCallingUid() != Process.myUid() &&
+                        !arg.isNullOrBlank() && com.mts.tikmod.utils.SessionVault.filter(arg)?.let { com.mts.tikmod.utils.SessionVault.put(ctx, it) } == true
+                    Bundle().apply { putBoolean("success", ok) }
                 }
                 "ping_active" -> {
                     prefs.edit().putLong("last_active_ping", System.currentTimeMillis()).apply()

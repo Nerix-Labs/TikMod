@@ -55,6 +55,22 @@ object DeletedBubble {
 
     @Volatile private var installed = false
 
+    /**
+     * Fallback: the original texts of deleted messages (unique ones only, see AntiRecallHook.rememberText). A text
+     * that reaches the screen without our marker — kept by TikTok from before the deletion — is still marked.
+     */
+    private val recalledTexts = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+    fun remember(text: String, minute: Int) {
+        if (text.isNotBlank()) recalledTexts[text.trim()] = minute
+    }
+
+    /** [minLength]: plain TextViews are everywhere in TikTok, so only longer texts are matched there. */
+    private fun isRecalledText(s: CharSequence?, minLength: Int): Boolean {
+        if (s == null || recalledTexts.isEmpty() || s.length < minLength || s.length > 4000) return false
+        return recalledTexts.containsKey(s.toString().trim())
+    }
+
     /** Plain TextViews: inline faded sign + clean text. */
     fun install() {
         if (installed) return
@@ -66,11 +82,11 @@ object DeletedBubble {
                 object : XC_MethodHook() {
                     override fun beforeHookedMethod(param: MethodHookParam) {
                         val text = param.args[0] as? CharSequence ?: return
-                        val parsed = parse(text) ?: return
+                        val clean = parse(text)?.text ?: (if (isRecalledText(text, 6)) text else return)
                         val sb = SpannableStringBuilder()
                         sb.append("⁣")
                         sb.setSpan(IconSpan(), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                        sb.append(parsed.text)
+                        sb.append(clean)
                         param.args[0] = sb
                     }
                 })
@@ -106,7 +122,8 @@ object DeletedBubble {
                     override fun afterHookedMethod(param: MethodHookParam) {
                         val v = param.thisObject as? View ?: return
                         val layout = param.args[0] as? Layout
-                        if (layout?.text?.let { parse(it) } == null) { restore(v); return }
+                        val text = layout?.text
+                        if (text == null || (parse(text) == null && !isRecalledText(text, 1))) { restore(v); return }
                         runCatching { decorate(v, layout.paint.color) }.onFailure { XLog.log("DeletedBubble decorate: ${it.message}") }
                     }
                 })

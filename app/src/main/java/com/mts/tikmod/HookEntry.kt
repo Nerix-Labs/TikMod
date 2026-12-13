@@ -54,6 +54,15 @@ class HookEntry : IXposedHookLoadPackage {
     override fun handleLoadPackage(lpparam: XC_LoadPackage.LoadPackageParam) {
         try {
             val pkg = lpparam.packageName
+            // "Keep this TikTok version": Android itself and the Play Store (only if enabled in LSPosed's scope).
+            if (pkg == "android" && lpparam.processName == "android") {
+                runCatching { com.mts.tikmod.hooks.UpdateBlock.hookSystem(lpparam.classLoader) }
+                return
+            }
+            if (pkg == "com.android.vending") {
+                runCatching { com.mts.tikmod.hooks.UpdateBlock.hookPlayStore(lpparam.classLoader) }
+                return
+            }
             val isTargetApp = com.mts.tikmod.utils.TikTokApps.isTikTok(pkg)
 
             if (!isTargetApp) {
