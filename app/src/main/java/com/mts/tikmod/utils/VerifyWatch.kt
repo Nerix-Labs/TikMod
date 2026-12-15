@@ -7,7 +7,7 @@ import java.util.concurrent.ConcurrentHashMap
  * was doing at that moment, so the cause can be traced from logcat (`XLog`):
  *  - TikTok's captcha client fetching a challenge (requests to the verification host / captcha paths);
  *  - the LIVE room's own access-control captcha, pushed to the viewer as an `AccessControlMessage`.
- * It only observes; it never answers, hides or skips a check.
+ * It never answers, hides or skips a check: it only notes it and makes TikMod's own LIVE lookups pause.
  *
  * `adb shell setprop debug.tikmod.netstat 1` also logs, every 30 s, how many requests TikTok made per path.
  */
@@ -31,10 +31,22 @@ object VerifyWatch {
         if (now - last < 5_000) return
         last = now
         XLog.log("VERIFY: TikTok asked for a human check ($host/$path) — ${snapshot(now)}")
+        quietTikMod()
+    }
+
+    /** Tells TikMod (its own process) to stop its LIVE lookups for a while, so it doesn't add to what TikTok saw. */
+    private fun quietTikMod() {
+        Thread {
+            runCatching {
+                val ctx = com.mts.tikmod.Prefs.hostContext ?: return@runCatching
+                ctx.contentResolver.call(android.net.Uri.parse(com.mts.tikmod.Prefs.PROVIDER_URI), "verify_seen", null, null)
+            }
+        }.start()
     }
 
     fun onLiveCaptcha(roomId: Long, durationSec: Long) {
         XLog.log("VERIFY: LIVE access-control captcha for room $roomId (${durationSec}s) — ${snapshot(System.currentTimeMillis())}")
+        quietTikMod()
     }
 
     private fun snapshot(now: Long): String =

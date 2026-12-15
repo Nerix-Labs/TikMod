@@ -83,7 +83,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         startTab = intent?.getStringExtra("tab")
         LiveWatchService.sync(this)
-        setContent {
+        // TikMod's animations at least at normal speed, even when the phone's animation speed is turned up (see Motion).
+        setContent(parent = com.mts.tikmod.ui.Motion.recomposer(this)) {
             var themeKey by remember { mutableStateOf(Prefs.string(this, Prefs.KEY_UI_THEME)) }
             val mode = when (themeKey) { "dynamic" -> ThemeMode.DYNAMIC; "system" -> ThemeMode.SYSTEM; "studio" -> ThemeMode.STUDIO; else -> ThemeMode.NEON }
             TikModTheme(mode) {
@@ -141,6 +142,7 @@ private fun TikModApp(startTab: String?, onThemeChange: (String) -> Unit) {
     // "What's new" opens by itself once after every update; the history sheet from Home → Updates.
     var showWhatsNew by remember { mutableStateOf(Updater.shouldShowWhatsNew(ctx) && Changelog.forVersion(BuildConfig.VERSION_NAME) != null) }
     var showHistory by remember { mutableStateOf(false) }
+    var introDone by remember { mutableStateOf(com.mts.tikmod.ui.BootIntro.played) }
     LaunchedEffect(Unit) { Updater.checkIfDue(ctx, Prefs.bool(ctx, Prefs.KEY_AUTO_UPDATE_CHECK)) }
 
     // No Scaffold/Surface here, so set the default text color explicitly (otherwise it's black in dark mode).
@@ -216,8 +218,10 @@ private fun TikModApp(startTab: String?, onThemeChange: (String) -> Unit) {
                 .background(MaterialTheme.colorScheme.background.copy(alpha = 0.94f))
         )
         FloatingNav(screen, Modifier.align(Alignment.BottomCenter)) { screen = it }
+        com.mts.tikmod.ui.BootIntroOverlay { introDone = true }
     }
-    if (showWhatsNew) Changelog.forVersion(BuildConfig.VERSION_NAME)?.let { v ->
+    // "What's new" waits for the intro to finish.
+    if (showWhatsNew && introDone) Changelog.forVersion(BuildConfig.VERSION_NAME)?.let { v ->
         WhatsNewSheet(v) { showWhatsNew = false; Updater.markWhatsNewSeen(ctx) }
     }
     if (showHistory) HistorySheet { showHistory = false }
@@ -287,7 +291,8 @@ private fun FloatingNav(current: Screen, modifier: Modifier = Modifier, onSelect
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
-                    Icon(s.icon, s.label, tint = fg, modifier = Modifier.size(22.dp))
+                    val pop by animateFloatAsState(if (on) 1.18f else 1f, spring(Spring.DampingRatioHighBouncy, Spring.StiffnessLow), label = "pop")
+                    Icon(s.icon, s.label, tint = fg, modifier = Modifier.size(22.dp).graphicsLayer { scaleX = pop; scaleY = pop; rotationZ = (pop - 1f) * -40f })
                     if (on) {
                         Spacer(Modifier.width(8.dp))
                         Text(s.label, color = fg, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -347,7 +352,8 @@ private fun HomeScreen(active: Boolean, onShowHistory: () -> Unit, onOpenSetting
     var ghost by remember { mutableStateOf(Prefs.isGhost(ctx)) }
     var autoLive by remember { mutableStateOf(Prefs.bool(ctx, Prefs.KEY_AUTO_LIVE)) }
     var ads by remember { mutableStateOf(Prefs.bool(ctx, Prefs.KEY_REMOVE_ADS)) }
-    var focus by remember { mutableStateOf(Prefs.bool(ctx, Prefs.KEY_FOCUS_DYNAMIC)) }
+    // "Stop the addiction" here is its main switch: off = nothing of it works (schedule, bedtime, smart mode included).
+    var focus by remember { mutableStateOf(com.mts.tikmod.focus.Focus.state(ctx).let { it.master && (it.active || it.armed.isNotEmpty()) }) }
     val d by com.mts.tikmod.ui.rememberBento()
 
     // The console: brand, search and settings, then the system read-out.
@@ -373,8 +379,13 @@ private fun HomeScreen(active: Boolean, onShowHistory: () -> Unit, onOpenSetting
                 onToggle = { autoLive = it; Prefs.setBool(ctx, Prefs.KEY_AUTO_LIVE, it); LiveWatchService.sync(ctx) }, onOpen = { onGo("live") })
             com.mts.tikmod.ui.ModeCard(Icons.Rounded.Block, L.t(R.string.feed_ads), L.t(R.string.mode_ads_desc), ads, Neon.Amber,
                 onToggle = { ads = it; Prefs.setBool(ctx, Prefs.KEY_REMOVE_ADS, it) }, onOpen = { onGo("feed") })
-            com.mts.tikmod.ui.ModeCard(Icons.Rounded.SelfImprovement, L.t(R.string.focus_dyn_on), L.t(R.string.mode_focus_desc), focus, Neon.Lime,
-                onToggle = { focus = it; Prefs.setBool(ctx, Prefs.KEY_FOCUS_DYNAMIC, it) }, onOpen = { onGo("focus") })
+            com.mts.tikmod.ui.ModeCard(Icons.Rounded.SelfImprovement, L.t(R.string.focus_title), L.t(R.string.mode_focus_desc), focus, Neon.Lime,
+                onToggle = {
+                    focus = it
+                    // On with nothing set up: the smart mode (calms the feed the longer you scroll), as this card always did.
+                    if (it && com.mts.tikmod.focus.Focus.armed(ctx).isEmpty()) Prefs.setBool(ctx, Prefs.KEY_FOCUS_DYNAMIC, true)
+                    com.mts.tikmod.focus.Focus.setMaster(ctx, it)
+                }, onOpen = { onGo("focus") })
         }
     }
 
@@ -594,6 +605,7 @@ private fun DownloadsScreen(onOpenWatch: () -> Unit) {
             }
         }
     }
+    Appear(2) { DownloadModeCard() }
     Appear(2) { HistorySection() }
     Appear(3) { SectionLabel(L.t(R.string.home_system)) }
     Appear(3) {
@@ -603,10 +615,6 @@ private fun DownloadsScreen(onOpenWatch: () -> Unit) {
             ToggleRow(L.t(R.string.card_cover), L.t(R.string.card_cover_desc), Prefs.KEY_DOWNLOAD_COVER, Icons.Rounded.Wallpaper)
             ToggleRow(L.t(R.string.card_avatar), L.t(R.string.card_avatar_desc), Prefs.KEY_DOWNLOAD_AVATAR, Icons.Rounded.AccountCircle)
             ToggleRow(L.t(R.string.card_link), L.t(R.string.card_link_desc), Prefs.KEY_COPY_LINK_BUTTON, Icons.Rounded.Link)
-            Hairline()
-            SegmentedPref(L.t(R.string.card_save_button), Prefs.KEY_DOWNLOAD_UI_MODE, listOf(
-                Opt(Prefs.DOWNLOAD_UI_MODE_ADD, L.t(R.string.card_save_keep)), Opt(Prefs.DOWNLOAD_UI_MODE_REPLACE, L.t(R.string.card_save_tikmod))
-            ))
             Hint(L.t(R.string.share_hint))
         }
     }
@@ -1009,11 +1017,12 @@ private fun RecordNowCard() {
 /** LIVE tab's first tile: auto-record on/off (tap anywhere), with a radar that sweeps while it's watching. */
 @Composable
 private fun RowScope.LiveHeroTile(enabled: Boolean, count: Int, state: JSONObject, onToggle: (Boolean) -> Unit) {
+    val ctx = LocalContext.current
     val recording = state.keys().asSequence().count { k -> state.optJSONObject(k)?.optString("status") == "recording" }
     val t = rememberInfiniteTransition(label = "radar")
     val sweep by t.animateFloat(0f, 360f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "sweep")
     BentoTile(Neon.Pink, Modifier.weight(1f), height = 140.dp, dim = !enabled, onClick = { onToggle(!enabled) }) {
-        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(78.dp), contentAlignment = Alignment.Center) {
                 Canvas(Modifier.fillMaxSize()) {
                     val c = if (enabled) Neon.Pink else Color.Gray
@@ -1034,6 +1043,7 @@ private fun RowScope.LiveHeroTile(enabled: Boolean, count: Int, state: JSONObjec
                         recording > 0 -> L.p(R.plurals.live_recording_count, recording)
                         !enabled -> L.t(R.string.state_off)
                         count == 0 -> L.t(R.string.live_add_channel_first)
+                        Prefs.liveQuietUntil(ctx) > System.currentTimeMillis() -> L.t(R.string.live_paused_verify)
                         else -> L.p(R.plurals.live_scanning, count)
                     },
                     fontSize = 12.5.sp, color = if (enabled) Neon.Pink else Subtle, maxLines = 2
@@ -1046,6 +1056,7 @@ private fun RowScope.LiveHeroTile(enabled: Boolean, count: Int, state: JSONObjec
 
 @Composable
 private fun LiveHero(enabled: Boolean, count: Int, state: JSONObject, onToggle: (Boolean) -> Unit) {
+    val ctx = LocalContext.current
     val recording = state.keys().asSequence().count { k -> state.optJSONObject(k)?.optString("status") == "recording" }
     val t = rememberInfiniteTransition(label = "radar")
     val sweep by t.animateFloat(0f, 360f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "sweep")
@@ -1074,6 +1085,7 @@ private fun LiveHero(enabled: Boolean, count: Int, state: JSONObject, onToggle: 
                         recording > 0 -> L.p(R.plurals.live_recording_count, recording)
                         !enabled -> L.t(R.string.state_off)
                         count == 0 -> L.t(R.string.live_add_channel_first)
+                        Prefs.liveQuietUntil(ctx) > System.currentTimeMillis() -> L.t(R.string.live_paused_verify)
                         else -> L.p(R.plurals.live_scanning, count)
                     },
                     fontSize = 13.sp, color = if (recording > 0) Neon.Pink else Subtle
@@ -1163,6 +1175,31 @@ private fun ChannelRow(
     }
 }
 
+/**
+ * How TikTok's own "Save" button behaves: TikTok's (watermark, TikTok's progress) next to TikMod's separate clean
+ * button, or TikMod's (no watermark) with TikMod's card left out for posts.
+ */
+@Composable
+private fun DownloadModeCard() {
+    val ctx = LocalContext.current
+    var mode by remember { mutableStateOf(Prefs.getDownloadUiMode(ctx)) }
+    GlassCard(padding = 8.dp, accent = Neon.Cyan) {
+        SegmentedPref(L.t(R.string.card_save_button), Prefs.KEY_DOWNLOAD_UI_MODE, listOf(
+            Opt(Prefs.DOWNLOAD_UI_MODE_ADD, L.t(R.string.dl_mode_separate), Icons.Rounded.AddCircleOutline),
+            Opt(Prefs.DOWNLOAD_UI_MODE_REPLACE, L.t(R.string.dl_mode_replace), Icons.Rounded.SwapHoriz)
+        ), accent = Neon.Cyan, onChange = { mode = it })
+        androidx.compose.animation.AnimatedContent(mode, label = "dlmode") { m ->
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.Top) {
+                Text(if (m == Prefs.DOWNLOAD_UI_MODE_REPLACE) "✦" else "◐", color = Neon.Cyan, fontSize = 14.sp)
+                Spacer(Modifier.width(8.dp))
+                Text(L.t(if (m == Prefs.DOWNLOAD_UI_MODE_REPLACE) R.string.dl_mode_replace_desc else R.string.dl_mode_separate_desc),
+                    fontSize = 12.5.sp, color = Subtle, lineHeight = 17.sp)
+            }
+        }
+        ToggleRow(L.t(R.string.dl_overlay), L.t(R.string.dl_overlay_desc), Prefs.KEY_DL_OVERLAY, Icons.Rounded.Percent, Neon.Pink)
+    }
+}
+
 // ================================================================== CHAT
 
 @Composable
@@ -1171,9 +1208,26 @@ private fun StealthScreen() {
     var ghost by remember { mutableStateOf(Prefs.isGhost(ctx)) }
     Appear(0) { ScreenTitle(L.t(R.string.nav_stealth), L.t(R.string.stealth_sub), Neon.Violet) }
     Appear(1) { com.mts.tikmod.ui.GhostHero(ghost) { ghost = it; Prefs.setBool(ctx, Prefs.KEY_GHOST_MODE, it) } }
-    AnimatedVisibility(ghost, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+    // Invisible LIVEs: with ghost mode, or always (ghost mode off too).
+    Appear(1) {
+        var liveOn by remember { mutableStateOf(Prefs.bool(ctx, Prefs.KEY_GHOST_LIVE)) }
         GlassCard(padding = 8.dp, accent = Neon.Pink) {
-            ToggleRow(L.t(R.string.ghost_live), L.t(R.string.ghost_live_desc), Prefs.KEY_GHOST_LIVE, Icons.Rounded.Sensors, Neon.Pink)
+            ToggleRowRaw(L.t(R.string.ghost_live), L.t(R.string.ghost_live_desc2), liveOn, Icons.Rounded.Sensors, Neon.Pink) {
+                liveOn = it; Prefs.setBool(ctx, Prefs.KEY_GHOST_LIVE, it)
+            }
+            AnimatedVisibility(liveOn, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                Column {
+                    SegmentedPref(L.t(R.string.ghost_live_when), Prefs.KEY_GHOST_LIVE_MODE, listOf(
+                        Opt(Prefs.GHOST_LIVE_WITH_GHOST, L.t(R.string.ghost_live_with), Icons.Rounded.VisibilityOff),
+                        Opt(Prefs.GHOST_LIVE_ALWAYS, L.t(R.string.ghost_live_always), Icons.Rounded.AllInclusive),
+                        Opt(Prefs.GHOST_LIVE_ASK, L.t(R.string.ghost_live_ask), Icons.Rounded.HelpOutline)
+                    ), accent = Neon.Pink) { mode ->
+                        // "Ask every time": show the question as it will look before each LIVE.
+                        if (mode == Prefs.GHOST_LIVE_ASK) (ctx as? android.app.Activity)?.let { com.mts.tikmod.ghost.GhostAsk.preview(it) }
+                    }
+                    ToggleRow(L.t(R.string.gl_pip), L.t(R.string.gl_pip_desc), Prefs.KEY_GHOST_PIP, Icons.Rounded.PictureInPicture, Neon.Violet)
+                }
+            }
         }
     }
     Appear(1) { com.mts.tikmod.ui.GhostWatchCard() }
@@ -1229,7 +1283,9 @@ private fun FeedScreen(onOpenFocus: () -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             TileRow {
                 NavTile(Icons.Rounded.SelfImprovement, L.t(R.string.focus_title), "", L.t(R.string.focus_open), Neon.Lime, height = 150.dp) { onOpenFocus() }
-                SwitchTile(Icons.Rounded.AutoGraph, L.t(R.string.focus_dyn_on), Prefs.KEY_FOCUS_DYNAMIC, Neon.Lime, height = 150.dp)
+                SwitchTile(Icons.Rounded.AutoGraph, L.t(R.string.focus_dyn_on), Prefs.KEY_FOCUS_DYNAMIC, Neon.Lime, height = 150.dp) {
+                    if (it) Prefs.setBool(ctx, Prefs.KEY_FOCUS_MASTER, true)
+                }
             }
             TileRow {
                 SwitchTile(Icons.Rounded.Block, L.t(R.string.feed_ads), Prefs.KEY_REMOVE_ADS, Neon.Amber, sub = "%,d".format(blocked), height = 150.dp)

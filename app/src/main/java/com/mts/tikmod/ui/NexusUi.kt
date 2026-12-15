@@ -9,6 +9,9 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -290,11 +293,15 @@ fun ModeCard(icon: ImageVector, title: String, desc: String, on: Boolean, accent
             .padding(horizontal = 14.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            Modifier.size(48.dp).clip(RoundedCornerShape(15.dp))
-                .background(if (on) Brush.linearGradient(listOf(accent, accent.copy(alpha = 0.55f))) else Brush.linearGradient(listOf(accent.copy(alpha = 0.12f), accent.copy(alpha = 0.12f)))),
-            contentAlignment = Alignment.Center
-        ) { Icon(icon, null, tint = if (on) Neon.OnAccent else accent, modifier = Modifier.size(25.dp)) }
+        Box(contentAlignment = Alignment.Center) {
+            BurstRing(on, accent, 84.dp)
+            val pop by animateFloatAsState(if (on) 1f else 0.9f, spring(Spring.DampingRatioHighBouncy, Spring.StiffnessMediumLow), label = "pop")
+            Box(
+                Modifier.size(48.dp).graphicsLayer { scaleX = pop; scaleY = pop }.clip(RoundedCornerShape(15.dp))
+                    .background(if (on) Brush.linearGradient(listOf(accent, accent.copy(alpha = 0.55f))) else Brush.linearGradient(listOf(accent.copy(alpha = 0.12f), accent.copy(alpha = 0.12f)))),
+                contentAlignment = Alignment.Center
+            ) { Icon(icon, null, tint = if (on) Neon.OnAccent else accent, modifier = Modifier.size(25.dp)) }
+        }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

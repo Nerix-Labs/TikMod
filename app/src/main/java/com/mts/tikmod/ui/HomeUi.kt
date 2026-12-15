@@ -154,12 +154,20 @@ fun LiveRow(handle: String, st: JSONObject, showStop: Boolean = true) {
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(st.optString("nick").ifBlank { "@$handle" }, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                if (saving) L.t(R.string.live_saving) else "${TikModDownloader.formatDuration(st.optLong("dur"))}  ·  ${TikModDownloader.formatSize(st.optLong("bytes"))}",
-                fontSize = 11.5.sp, color = Subtle, maxLines = 1
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RecBars(if (saving) Neon.Amber else Neon.Pink, active = true, height = 11.dp)
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    if (saving) L.t(R.string.live_saving) else "${TikModDownloader.formatDuration(st.optLong("dur"))}  ·  ${TikModDownloader.formatSize(st.optLong("bytes"))}",
+                    fontSize = 11.5.sp, color = Subtle, maxLines = 1
+                )
+            }
         }
         WatchButton { com.mts.tikmod.openLive(ctx, handle) }
+        // Watch it invisibly, right from the recording: TikMod's own player, the room is never entered.
+        IconButton(onClick = { com.mts.tikmod.ghost.GhostLiveActivity.openHandle(ctx, handle) }) {
+            Icon(Icons.Rounded.VisibilityOff, L.t(R.string.ghost_watch), tint = Neon.Violet)
+        }
         if (showStop && !saving) IconButton(onClick = { LiveWatchService.stop(ctx, handle) }) {
             Icon(Icons.Rounded.StopCircle, L.t(R.string.action_stop_save), tint = Neon.Pink)
         }

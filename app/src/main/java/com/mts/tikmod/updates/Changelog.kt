@@ -18,6 +18,20 @@ object Changelog {
 
     val versions: List<Version> = listOf(
         Version(
+            "4.15.0", "2026-12-15", listOf(
+                Item(Icons.Rounded.LiveTv, R.string.cl4150_ghost, R.string.cl4150_ghost_desc) { Neon.Pink },
+                Item(Icons.Rounded.VisibilityOff, R.string.cl4150_always, R.string.cl4150_always_desc) { Neon.Violet },
+                Item(Icons.Rounded.SaveAlt, R.string.cl4150_save, R.string.cl4150_save_desc) { Neon.Cyan },
+                Item(Icons.Rounded.AccountCircle, R.string.cl4150_avatar, R.string.cl4150_avatar_desc) { Neon.Amber },
+                Item(Icons.Rounded.VerifiedUser, R.string.cl4150_verify, R.string.cl4150_verify_desc) { Neon.Lime },
+                Item(Icons.Rounded.Sensors, R.string.cl4150_live, R.string.cl4150_live_desc) { Neon.Pink },
+                Item(Icons.Rounded.Healing, R.string.cl4150_green, R.string.cl4150_green_desc) { Neon.Lime },
+                Item(Icons.Rounded.CardGiftcard, R.string.cl4150_gifts, R.string.cl4150_gifts_desc) { Neon.Amber },
+                Item(Icons.Rounded.SelfImprovement, R.string.cl4150_focus, R.string.cl4150_focus_desc) { Neon.Lime },
+                Item(Icons.Rounded.AutoAwesome, R.string.cl4150_motion, R.string.cl4150_motion_desc) { Neon.Cyan },
+            )
+        ),
+        Version(
             "4.12.0", "2026-12-13", listOf(
                 Item(Icons.Rounded.Hub, R.string.cl4120_design, R.string.cl4120_design_desc) { Neon.Cyan },
                 Item(Icons.Rounded.VisibilityOff, R.string.cl4120_ghost, R.string.cl4120_ghost_desc) { Neon.Violet },

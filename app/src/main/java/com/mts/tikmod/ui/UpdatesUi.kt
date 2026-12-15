@@ -86,40 +86,114 @@ fun Panel(onDismiss: () -> Unit, footer: (@Composable () -> Unit)? = null, conte
 /** Shown automatically once after every update; also opened from the version history. */
 @Composable
 fun WhatsNewSheet(version: Changelog.Version, onDismiss: () -> Unit) {
+    var olderOpen by remember { mutableStateOf(false) }
+    val older = remember(version) { Changelog.versions.dropWhile { it !== version }.drop(1).take(3) }
     Panel(onDismiss, footer = {
-        Button(
-            onClick = onDismiss, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Neon.Pink, contentColor = Neon.OnAccent)
-        ) { Text(L.t(R.string.whatsnew_ok), fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+        val shine = rememberInfiniteTransition(label = "shine").animateFloat(-1f, 2f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "x")
+        Box(
+            Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(18.dp))
+                .background(Brush.horizontalGradient(listOf(Neon.Cyan, Neon.Violet, Neon.Pink)))
+                .clickable(onClick = onDismiss),
+            contentAlignment = Alignment.Center
+        ) {
+            // A sweep of light across the button.
+            Canvas(Modifier.matchParentSize()) {
+                val x = size.width * shine.value
+                drawRect(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.28f), Color.Transparent),
+                    start = Offset(x - 120f, 0f), end = Offset(x + 120f, size.height)))
+            }
+            Text(L.t(R.string.wn_got_it), fontWeight = FontWeight.Black, fontSize = 16.sp, color = Neon.OnAccent)
+        }
     }) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            SparkleBurst()
-            Spacer(Modifier.height(10.dp))
+            Box(contentAlignment = Alignment.Center) {
+                Confetti(Modifier.size(220.dp, 110.dp))
+                SparkleBurst()
+            }
+            Spacer(Modifier.height(6.dp))
             Text(
                 L.t(R.string.whatsnew_title), fontSize = 30.sp, fontWeight = FontWeight.Black,
                 style = LocalTextStyle.current.copy(brush = Brush.linearGradient(listOf(Neon.Cyan, Neon.Violet, Neon.Pink)))
             )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                L.t(R.string.whatsnew_version, version.name), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Neon.OnAccent,
-                modifier = Modifier.clip(CircleShape).background(Brush.horizontalGradient(listOf(Neon.Cyan, Neon.Pink))).padding(horizontal = 12.dp, vertical = 4.dp)
-            )
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    L.t(R.string.whatsnew_version, version.name), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Neon.OnAccent,
+                    modifier = Modifier.clip(CircleShape).background(Brush.horizontalGradient(listOf(Neon.Cyan, Neon.Pink))).padding(horizontal = 12.dp, vertical = 4.dp)
+                )
+                Text(
+                    L.t(R.string.wn_new_count, version.items.size), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Neon.Cyan,
+                    modifier = Modifier.clip(CircleShape).border(1.dp, Neon.Cyan.copy(alpha = 0.5f), CircleShape).padding(horizontal = 12.dp, vertical = 4.dp)
+                )
+            }
             Spacer(Modifier.height(18.dp))
-            version.items.forEachIndexed { i, item ->
-                Appear(i + 1) { ChangeRow(item) }
+            version.items.firstOrNull()?.let { Appear(1) { HeroRow(it) } }
+            Spacer(Modifier.height(12.dp))
+            version.items.drop(1).forEachIndexed { i, item ->
+                Appear(i + 2) { ChangeRow(item) }
                 Spacer(Modifier.height(10.dp))
             }
+            if (older.isNotEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                val arrow by animateFloatAsState(if (olderOpen) 180f else 0f, label = "arrow")
+                Row(
+                    Modifier.clip(CircleShape).clickable { olderOpen = !olderOpen }.padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(L.t(R.string.wn_older), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Subtle)
+                    Icon(Icons.Rounded.ExpandMore, null, tint = Subtle, modifier = Modifier.rotate(arrow))
+                }
+                AnimatedVisibility(olderOpen, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                    Column(Modifier.fillMaxWidth()) {
+                        older.forEach { v ->
+                            Text("TikMod ${v.name}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Subtle,
+                                modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
+                            v.items.forEach { item ->
+                                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(item.icon, null, tint = item.accent(), modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(L.t(item.title), fontSize = 13.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
+    }
+}
+
+/** The headline change: big, in its own colours, with a slow glow. */
+@Composable
+private fun HeroRow(item: Changelog.Item) {
+    val accent = item.accent()
+    val glow = rememberInfiniteTransition(label = "hero").animateFloat(0.35f, 0.75f, infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "g")
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+            .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.30f), Neon.Violet.copy(alpha = 0.18f), Color.Transparent)))
+            .border(1.5.dp, Brush.linearGradient(listOf(accent.copy(alpha = glow.value), Neon.Violet.copy(alpha = glow.value * 0.6f))), RoundedCornerShape(24.dp))
+            .padding(18.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconTile(item.icon, accent, 52.dp)
+            Spacer(Modifier.width(14.dp))
+            Text(L.t(item.title), fontWeight = FontWeight.Black, fontSize = 19.sp, lineHeight = 23.sp)
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(L.t(item.desc), fontSize = 14.sp, lineHeight = 20.sp)
     }
 }
 
 @Composable
 private fun ChangeRow(item: Changelog.Item) {
     val accent = item.accent()
+    var open by remember { mutableStateOf(false) }
+    val press = remember { MutableInteractionSource() }
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-            .background(accent.copy(alpha = 0.08f)).border(1.dp, accent.copy(alpha = 0.22f), RoundedCornerShape(20.dp))
-            .padding(14.dp),
+            .background(accent.copy(alpha = if (open) 0.14f else 0.08f)).border(1.dp, accent.copy(alpha = 0.22f), RoundedCornerShape(20.dp))
+            .clickable(press, null) { open = !open }
+            .padding(14.dp).animateContentSize(spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow)),
         verticalAlignment = Alignment.Top
     ) {
         IconTile(item.icon, accent, 42.dp)
@@ -127,7 +201,31 @@ private fun ChangeRow(item: Changelog.Item) {
         Column(Modifier.weight(1f)) {
             Text(L.t(item.title), fontWeight = FontWeight.Bold, fontSize = 15.5.sp)
             Spacer(Modifier.height(2.dp))
-            Text(L.t(item.desc), fontSize = 13.sp, color = Subtle, lineHeight = 18.sp)
+            Text(L.t(item.desc), fontSize = 13.sp, color = Subtle, lineHeight = 18.sp, maxLines = if (open) Int.MAX_VALUE else 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** A short burst of confetti behind the header, then a slow drift. */
+@Composable
+private fun Confetti(modifier: Modifier) {
+    val colors = listOf(Neon.Cyan, Neon.Pink, Neon.Violet, Neon.Amber, Neon.Lime)
+    val parts = remember { List(34) { i -> floatArrayOf(((i * 73) % 100) / 100f, ((i * 37) % 100) / 100f, 0.6f + ((i * 13) % 10) / 10f, (i * 29 % 360).toFloat()) } }
+    val t = rememberInfiniteTransition(label = "confetti").animateFloat(0f, 1f, infiniteRepeatable(tween(5200, easing = LinearEasing)), label = "t")
+    val burst = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { burst.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
+    Canvas(modifier) {
+        val cx = size.width / 2; val cy = size.height / 2
+        parts.forEachIndexed { i, p ->
+            val ang = (p[3] / 360f) * 6.2832f
+            val dist = burst.value * (size.width * 0.5f) * p[2]
+            val drift = ((t.value + p[1]) % 1f) * 18f
+            val x = cx + kotlin.math.cos(ang) * dist
+            val y = cy + kotlin.math.sin(ang) * dist * 0.55f + drift
+            val c = colors[i % colors.size].copy(alpha = (1f - ((t.value + p[0]) % 1f) * 0.6f) * burst.value)
+            if (i % 2 == 0) drawCircle(c, radius = 2.6f * density * p[2], center = Offset(x, y))
+            else drawRect(c, topLeft = Offset(x, y), size = androidx.compose.ui.geometry.Size(5f * density, 2.4f * density))
         }
     }
 }

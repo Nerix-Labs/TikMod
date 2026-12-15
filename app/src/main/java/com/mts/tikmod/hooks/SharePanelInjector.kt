@@ -67,6 +67,12 @@ class SharePanelInjector : BaseHook() {
     /** Sheet content is bound lazily — retry a few times until the panel is populated. */
     private fun scheduleInjection(dialog: Dialog) {
         val decor = dialog.window?.decorView as? ViewGroup ?: return
+        // TikTok binds the action rows late and recycles them while scrolling: mark the Save button whenever it lays out.
+        var lastFix = 0L
+        decor.viewTreeObserver.addOnGlobalLayoutListener {
+            val now = System.currentTimeMillis()
+            if (dialog.isShowing && now - lastFix > 250) { lastFix = now; runCatching { fixSaveButtons(dialog, decor) } }
+        }
         for (delay in longArrayOf(0, 200, 500, 1000)) {
             decor.postDelayed({
                 runCatching { tryInject(dialog, decor) }.onFailure { XLog.log("SharePanel: ${it.message}") }
@@ -75,7 +81,8 @@ class SharePanelInjector : BaseHook() {
     }
 
     private fun tryInject(dialog: Dialog, decor: ViewGroup) {
-        if (!dialog.isShowing || decor.findViewWithTag<View>(TAG) != null) return
+        if (!dialog.isShowing) return
+        if (decor.findViewWithTag<View>(TAG) != null) { fixSaveButtons(dialog, decor); return }
 
         var titleFound = false
         val saveViews = ArrayList<View>()
@@ -132,12 +139,14 @@ class SharePanelInjector : BaseHook() {
         val isLive = MediaContext.shareIsLive && recentShare
         val media = if (isLive) null else MediaContext.currentMedia()
         val live = if (isLive) MediaContext.currentLive() else null
-        if (media == null && live == null) {
+        val profile = if (media == null && live == null) MediaContext.currentProfile() else null
+        if (media == null && live == null && profile == null) {
             XLog.log("SharePanel: no resolvable media for this sheet (recentShare=$recentShare)")
             return
         }
 
-        val card = buildCard(ctx, dialog, media, live)
+        val replace = Prefs.getDownloadUiMode(ctx) == Prefs.DOWNLOAD_UI_MODE_REPLACE
+        val card = if (profile != null) buildProfileCard(ctx, dialog, profile) else buildCard(ctx, dialog, media, live, replace)
         val (container, index) = target
         val lp = ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             val m = dp(ctx, 12); setMargins(m, dp(ctx, 8), m, dp(ctx, 8))
@@ -170,10 +179,39 @@ class SharePanelInjector : BaseHook() {
 
         // TikTok's own Download/Save button goes through TikMod too: in "replace" mode, and whenever watermark removal
         // is on (TikTok 47.7+ stamps the watermark itself while saving, whatever address it downloads from: issue #4).
-        if (media != null && (Prefs.getDownloadUiMode(ctx) == Prefs.DOWNLOAD_UI_MODE_REPLACE || Prefs.isRemoveWatermark(ctx))) {
-            for (label in saveViews) {
-                if (label.isDescendantOf(card)) continue
-                val clickable = generateSequence(label) { it.parent as? View }.take(6).firstOrNull { it.isClickable } ?: continue
+        fixSaveButtons(dialog, decor)
+    }
+
+    /**
+     * TikTok's own Save/Download button in a post's sheet: says which way saving works now ("TikMod · no watermark"
+     * or "with watermark"), and in "replace" mode goes through TikMod (TikTok 47.7+ stamps the watermark itself while
+     * saving, whatever address it downloads from: issue #4). As a separate button it stays TikTok's.
+     * TikTok binds its rows late and recycles them, so this runs again on every layout of the sheet.
+     */
+    private fun fixSaveButtons(dialog: Dialog, decor: ViewGroup) {
+        if (!MediaContext.hasRecentShare(60_000) || MediaContext.shareIsLive || MediaContext.shareIsProfile) return
+        val labels = ArrayList<TextView>()
+        fun scan(v: View) {
+            if (v.visibility != View.VISIBLE) return
+            if (v.tag == TAG) return
+            if (v is TextView && SAVE_LABELS.any { v.text?.toString()?.trim()?.lowercase() == it }) labels += v
+            if (v is ViewGroup) for (i in 0 until v.childCount) scan(v.getChildAt(i))
+        }
+        scan(decor)
+        if (labels.isEmpty()) return
+        val ctx = dialog.context
+        val replace = Prefs.getDownloadUiMode(ctx) == Prefs.DOWNLOAD_UI_MODE_REPLACE
+        val media = if (replace) MediaContext.currentMedia() else null
+        for (label in labels) {
+            val base = label.text?.toString().orEmpty()
+            val mark = L.t(if (replace) R.string.dl_mark_tikmod else R.string.dl_mark_watermark)
+            val sp = android.text.SpannableString("$base\n$mark")
+            sp.setSpan(android.text.style.RelativeSizeSpan(0.72f), base.length + 1, sp.length, 0)
+            sp.setSpan(android.text.style.ForegroundColorSpan(if (replace) 0xFF0BC5C0.toInt() else 0xFF8A8B91.toInt()), base.length + 1, sp.length, 0)
+            label.maxLines = 3
+            label.text = sp
+            if (replace && media != null) {
+                val clickable = generateSequence(label as View) { it.parent as? View }.take(6).firstOrNull { it.isClickable } ?: continue
                 clickable.setOnClickListener {
                     it.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                     if (media.isPhotoPost && Prefs.isDownloadPhotos(ctx)) TikModDownloader.downloadImages(ctx, media)
@@ -188,7 +226,44 @@ class SharePanelInjector : BaseHook() {
     // ------------------------------------------------------------------ UI
 
     @SuppressLint("ClickableViewAccessibility")
-    private fun buildCard(ctx: Context, dialog: Dialog, media: MediaResolver.AwemeMedia?, live: MediaContext.LiveStream?): View {
+    /** A profile's share sheet: its picture in HD (1080x1080), and the link. */
+    private fun buildProfileCard(ctx: Context, dialog: Dialog, p: MediaContext.Profile): View {
+        val root = LinearLayout(ctx).apply { tag = TAG; orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
+        val main = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(ctx, 16), dp(ctx, 12), dp(ctx, 16), dp(ctx, 12))
+            val bg = GradientDrawable(GradientDrawable.Orientation.RIGHT_LEFT, intArrayOf(0xFF8A2BE2.toInt(), 0xFFFE2C55.toInt()))
+                .apply { cornerRadius = dp(ctx, 18).toFloat() }
+            background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), bg, null)
+            elevation = dp(ctx, 3).toFloat()
+            pressScale(this)
+        }
+        main.addView(TextView(ctx).apply { text = "👤"; textSize = 22f; setPadding(dp(ctx, 4), 0, dp(ctx, 12), 0) })
+        val texts = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        texts.addView(TextView(ctx).apply { text = L.t(R.string.card_save_avatar); textSize = 15f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE) })
+        texts.addView(TextView(ctx).apply {
+            text = listOfNotNull("HD 1080×1080", p.handle.takeIf { it.isNotBlank() }?.let { "@$it" }).joinToString(" • ")
+            textSize = 11.5f; setTextColor(0xE6FFFFFF.toInt()); maxLines = 1
+        })
+        main.addView(texts)
+        main.addView(TextView(ctx).apply {
+            text = "HD"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
+            background = GradientDrawable().apply { cornerRadius = dp(ctx, 10).toFloat(); setColor(0x40000000) }
+            setPadding(dp(ctx, 8), dp(ctx, 3), dp(ctx, 8), dp(ctx, 3))
+        })
+        main.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+            TikModDownloader.downloadAvatarOf(ctx, p.handle, p.nickname, p.avatars)
+            runCatching { dialog.dismiss() }
+        }
+        root.addView(main)
+        return root
+    }
+
+    private fun buildCard(ctx: Context, dialog: Dialog, media: MediaResolver.AwemeMedia?, live: MediaContext.LiveStream?, replace: Boolean = false): View {
         val root = LinearLayout(ctx).apply {
             tag = TAG
             orientation = LinearLayout.VERTICAL
@@ -273,7 +348,15 @@ class SharePanelInjector : BaseHook() {
             }
             runCatching { dialog.dismiss() }
         }
-        root.addView(main)
+        // "Replace" mode: TikTok's own Save button is TikMod's now, so no second one for a post; only a line saying so.
+        if (replace && live == null && media != null) {
+            root.addView(TextView(ctx).apply {
+                text = L.t(R.string.dl_mode_replace_line)
+                textSize = 12f; typeface = Typeface.DEFAULT_BOLD; setTextColor(0xFF25F4EE.toInt()); gravity = Gravity.CENTER
+                background = GradientDrawable().apply { cornerRadius = dp(ctx, 14).toFloat(); setColor(0x2625F4EE); setStroke(dp(ctx, 1), 0x5525F4EE) }
+                setPadding(dp(ctx, 12), dp(ctx, 8), dp(ctx, 12), dp(ctx, 8))
+            })
+        } else root.addView(main)
 
         // Other streams recording right now: each one can be stopped from here, without leaving this LIVE.
         if (live != null && others.isNotEmpty()) {

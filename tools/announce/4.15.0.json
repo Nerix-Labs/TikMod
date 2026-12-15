@@ -1,0 +1,121 @@
+{
+  "en": {
+    "badge": {
+      "e": "🚀",
+      "id": ""
+    },
+    "title": "TikMod 4.15.0 — Stable",
+    "summary": "The stable release: everything from the last betas, and a lot more.",
+    "bullets": [
+      {
+        "icon": {
+          "e": "👻",
+          "id": ""
+        },
+        "text": "Invisible LIVEs that look like TikTok: host, viewers, comments, gifts"
+      },
+      {
+        "icon": {
+          "e": "❓",
+          "id": ""
+        },
+        "text": "Invisible without ghost mode, or ask before every LIVE"
+      },
+      {
+        "icon": {
+          "e": "⏺️",
+          "id": ""
+        },
+        "text": "Record from the player, and watch a recording invisibly"
+      },
+      {
+        "icon": {
+          "e": "💾",
+          "id": ""
+        },
+        "text": "Save button your way, with an on-screen percentage"
+      },
+      {
+        "icon": {
+          "e": "🖼️",
+          "id": ""
+        },
+        "text": "HD profile pictures from the profile and the player"
+      },
+      {
+        "icon": {
+          "e": "🤖",
+          "id": ""
+        },
+        "text": "Fewer \"not a robot\" checks on LIVE"
+      },
+      {
+        "icon": {
+          "e": "🎥",
+          "id": ""
+        },
+        "text": "Recordings: the real stream, never audio-only"
+      }
+    ]
+  },
+  "he": {
+    "badge": {
+      "e": "🚀",
+      "id": ""
+    },
+    "title": "TikMod 4.15.0 — גרסה יציבה",
+    "summary": "הגרסה היציבה: כל מה שהיה בבטא האחרונות, ועוד הרבה.",
+    "bullets": [
+      {
+        "icon": {
+          "e": "👻",
+          "id": ""
+        },
+        "text": "שידורים בחשאי שנראים כמו טיקטוק: משדר, צופים, תגובות, מתנות"
+      },
+      {
+        "icon": {
+          "e": "❓",
+          "id": ""
+        },
+        "text": "בחשאי גם בלי מצב רפאים, או לשאול לפני כל שידור"
+      },
+      {
+        "icon": {
+          "e": "⏺️",
+          "id": ""
+        },
+        "text": "הקלטה מתוך הנגן, וצפייה חשאית בשידור שמוקלט"
+      },
+      {
+        "icon": {
+          "e": "💾",
+          "id": ""
+        },
+        "text": "כפתור השמירה בדרך שלכם, עם אחוזים על המסך"
+      },
+      {
+        "icon": {
+          "e": "🖼️",
+          "id": ""
+        },
+        "text": "תמונות פרופיל ב-HD מהפרופיל ומהנגן"
+      },
+      {
+        "icon": {
+          "e": "🤖",
+          "id": ""
+        },
+        "text": "פחות \"אני לא רובוט\" בשידורים חיים"
+      },
+      {
+        "icon": {
+          "e": "🎥",
+          "id": ""
+        },
+        "text": "הקלטות: השידור האמיתי, אף פעם לא רק קול"
+      }
+    ]
+  },
+  "footer": "Works on TikTok 48.1.4 · עובד על טיקטוק 48.1.4"
+}

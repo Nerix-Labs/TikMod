@@ -147,7 +147,9 @@
             android:name=".ghost.GhostLiveActivity"
             android:exported="true"
             android:theme="@style/Theme.TikMod"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:supportsPictureInPicture="true"
+            android:resizeableActivity="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:launchMode="singleTask"
             android:taskAffinity="com.mts.tikmod.ghost"
             android:excludeFromRecents="false" />

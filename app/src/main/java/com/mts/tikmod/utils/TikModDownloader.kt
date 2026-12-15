@@ -221,6 +221,28 @@ object TikModDownloader {
         }
     }
 
+    /**
+     * HD profile picture of [handle] (profile page, the enlarged picture, the invisible LIVE player…): the fresh
+     * 1080x1080 one from their public page first, then [fallback] (what the screen already had).
+     */
+    fun downloadAvatarOf(context: Context, handle: String, nickname: String, fallback: List<String> = emptyList()) {
+        val ctx = context.applicationContext ?: context
+        val h = handle.trim().removePrefix("@")
+        toast(ctx, L.t(R.string.toast_downloading_avatar))
+        executor.execute {
+            val job = Job(ctx, Kind.AVATAR, nickname.ifBlank { h })
+            val fresh = h.takeIf { it.isNotBlank() }?.let { runCatching { freshAvatarUrl(it) }.getOrNull() }
+            val urls = (listOfNotNull(fresh) + fallback).distinct()
+            if (urls.isEmpty()) return@execute job.fail(L.t(R.string.err_no_avatar))
+            runCatching { job.fetchAndSave(urls, sanitize("${h.ifBlank { "user" }}_avatar_${timestamp()}"), h) }
+                .onSuccess {
+                    job.finish(it, (if (fresh != null && it.bytes > 0) "1080p • " else "") + formatSize(it.bytes))
+                    addHistoryRaw(ctx, Kind.AVATAR, nickname.ifBlank { h }, h, it, "avatar", if (h.isNotBlank()) "https://www.tiktok.com/@$h" else "")
+                }
+                .onFailure { job.fail(it.message ?: "error") }
+        }
+    }
+
     /** Reads the creator's current `avatarLarger` (1080x1080, freshly signed) from their public profile page. */
     private fun freshAvatarUrl(handle: String): String? {
         val conn = URL("https://www.tiktok.com/@" + java.net.URLEncoder.encode(handle, "UTF-8")).openConnection() as HttpURLConnection
@@ -500,6 +522,9 @@ object TikModDownloader {
         }
     }
 
+    /** A connection in another video codec than the recording's (see recordAndSave). */
+    private class WrongCodec(msg: String) : Exception(msg)
+
     private val activeLiveTemps: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
 
     private fun recordAndSave(
@@ -518,6 +543,8 @@ object TikModDownloader {
         var emptySegments = 0
         var urlIndex = 0
         var currentUrls = urls()
+        val wrongCodec = HashSet<Int>()
+        var skipWait = false
         // A LIVE drops for many reasons that aren't its end (the host's phone switches networks, the CDN node
         // restarts, a signed URL expires, our Wi-Fi naps): keep trying for [PATIENCE_MS] after the last data, with
         // growing pauses, before calling it over. A check that says the LIVE has ended stops right away.
@@ -534,6 +561,9 @@ object TikModDownloader {
                     currentUrls = urls(); urlIndex = 0
                     if (currentUrls.isEmpty()) { failures++; sleepWhile(isRunning, 3000); continue }
                 }
+                // Addresses that turned out to be in the other codec are passed over (one file holds one codec).
+                if (wrongCodec.size >= currentUrls.size) wrongCodec.clear()
+                while ((urlIndex % currentUrls.size) in wrongCodec) urlIndex++
                 val url = currentUrls[urlIndex % currentUrls.size]
                 var tagsThisSegment = 0
                 var conn: HttpURLConnection? = null
@@ -544,8 +574,32 @@ object TikModDownloader {
                     conn.inputStream.use { input ->
                         val reader = FlvRemuxer.Reader(input)
                         reader.readHeader()
+                        // Look at the stream's video config first: a recording keeps one codec (the broadcaster's own
+                        // H.265 stream or TikTok's H.264 copy). A connection in the other one goes to the next address,
+                        // unless every address is in it.
+                        val head = ArrayList<FlvRemuxer.Tag>()
+                        val want = writer?.videoCodec
+                        // A picture in a codec an MP4 can't take here (AV1) would leave only the sound: another
+                        // address (TikTok's H.264/H.265 copies) is better, as long as there is one.
+                        if (reader.hasVideo || want != null) {
+                            while (head.size < 60) {
+                                val tag = reader.next() ?: break
+                                head += tag
+                                if (FlvRemuxer.unsupportedVideo(tag) && wrongCodec.size + 1 < currentUrls.size) {
+                                    wrongCodec += urlIndex % currentUrls.size
+                                    throw WrongCodec("unsupported video codec")
+                                }
+                                val c = FlvRemuxer.configCodec(tag) ?: continue
+                                if (want != null && c != want && wrongCodec.size + 1 < currentUrls.size) {
+                                    wrongCodec += urlIndex % currentUrls.size
+                                    throw WrongCodec("codec $c, recording is $want")
+                                }
+                                break
+                            }
+                        }
                         val w = writer ?: FlvRemuxer.Writer(out, reader.hasAudio, reader.hasVideo).also { writer = it }
                         w.startSegment()
+                        head.forEach { w.write(it); tagsThisSegment++ }
                         var lastUi = 0L
                         var lastProgressAt = System.currentTimeMillis()
                         var lastDur = w.durationMs
@@ -566,16 +620,22 @@ object TikModDownloader {
                     }
                 } catch (t: Throwable) {
                     if (!isRunning()) break
-                    failures++
-                    // Same URL once more first (most drops are momentary), then the next one, with fresh URLs
-                    // (signed URLs expire) from the second failure on.
-                    if (failures >= 2) { currentUrls = urls().ifEmpty { currentUrls }; urlIndex = if (failures % 3 == 0) urlIndex + 1 else 0 }
-                    XLog.log("LiveRecorder[$owner]: reconnect #$failures in ${backoff}ms (${t.message})")
+                    if (t is WrongCodec) {
+                        // Not a failure: try the next address at once.
+                        XLog.log("LiveRecorder[$owner]: ${t.message}: next address"); urlIndex++; skipWait = true
+                    } else {
+                        failures++
+                        // Same URL once more first (most drops are momentary), then the next one, with fresh URLs
+                        // (signed URLs expire) from the second failure on.
+                        if (failures >= 2) { currentUrls = urls().ifEmpty { currentUrls }; urlIndex = if (failures % 3 == 0) urlIndex + 1 else 0 }
+                        XLog.log("LiveRecorder[$owner]: reconnect #$failures in ${backoff}ms (${t.message})")
+                    }
                 } finally {
                     runCatching { conn?.disconnect() }
                     onConn(null)
                 }
                 if (isRunning()) {
+                    if (skipWait) { skipWait = false; continue }
                     if (tagsThisSegment == 0) emptySegments++ else emptySegments = 0
                     sleepWhile(isRunning, backoff)
                     backoff = (backoff * 2).coerceAtMost(15_000L)
@@ -755,7 +815,8 @@ object TikModDownloader {
             anims[e.effectId] = ChatLog.asset(ctx, e.effectId)?.let { GiftEffects.prepare(ctx, it, portrait = true) }
         }
         val gifts = giftGroups.mapNotNull { (e, count) ->
-            videoMs(e.t).takeIf { it >= 0 }?.let { ChatBurner.Gift(it, e.nick, L.t(R.string.gift_sent, e.text), count, icons[e.url], anims[e.effectId]) }
+            videoMs(e.t).takeIf { it >= 0 }?.let { ChatBurner.Gift(it, e.nick, L.t(R.string.gift_sent, e.text), count, icons[e.url], anims[e.effectId],
+                big = e.effect || e.diamonds * count >= 99) }
         }
         XLog.log("LiveRecorder[$owner]: ${lines.size} comments, ${gifts.size} gifts ($giftLevel, ${gifts.count { it.anim != null }} animated of ${anims.size} effects) for room $roomId")
         if (lines.isEmpty() && gifts.isEmpty()) return null
@@ -834,6 +895,11 @@ object TikModDownloader {
                 .setOngoing(true)
                 .setProgress(100, 0, true)
             notify(force = true)
+            if (!silent && kind != Kind.LIVE) DlOverlay.start(ctx, id, kind.emoji, subtitle, when (kind) {
+                Kind.VIDEO, Kind.PHOTO -> L.t(R.string.dl_overlay_mode)
+                Kind.AVATAR -> "TikMod · HD"
+                else -> "TikMod"
+            })
         }
 
         fun setStep(text: String) { step = text; builder.setContentText("$text • $subtitle"); notify(force = true) }
@@ -841,6 +907,7 @@ object TikModDownloader {
         fun progress(done: Long, total: Long) {
             if (total > 0) builder.setProgress(100, ((done * 100) / total).toInt().coerceIn(0, 100), false)
             builder.setSubText(formatSize(done) + if (total > 0) " / ${formatSize(total)}" else "")
+            if (!silent && total > 0) DlOverlay.progress(id, ((done * 100) / total).toInt().coerceIn(0, 100))
             notify()
         }
 
@@ -1001,6 +1068,7 @@ object TikModDownloader {
 
         fun finish(saved: Saved, detail: String) {
             if (silent) return
+            DlOverlay.done(id, true)
             toast(ctx, L.t(R.string.toast_saved_detail, kind.label, detail))
             if (nm == null) return
             val view = Intent(Intent.ACTION_VIEW).setDataAndType(saved.uri, saved.mime)
@@ -1024,6 +1092,7 @@ object TikModDownloader {
 
         fun fail(reason: String) {
             if (silent) return
+            DlOverlay.done(id, false)
             toast(ctx, L.t(R.string.toast_dl_failed, kind.label, reason))
             if (nm == null) return
             builder.setContentTitle(L.t(R.string.notif_dl_failed)).setContentText(reason).setProgress(0, 0, false)
@@ -1054,6 +1123,21 @@ object TikModDownloader {
             runCatching { job.fetchAndSave(listOf(clean), sanitize("${title}_${timestamp()}"), "", strict = false) }
                 .onSuccess { job.finish(it, formatSize(it.bytes)); addHistoryRaw(ctx, kind, title, "", it, "") }
                 .onFailure { job.fail(it.message ?: "error") }
+        }
+    }
+
+    /** A frame of a LIVE (the invisible player's snapshot button), saved as a JPEG next to the other pictures. */
+    fun saveSnapshot(context: Context, bmp: android.graphics.Bitmap, handle: String) {
+        val ctx = context.applicationContext ?: context
+        executor.execute {
+            runCatching {
+                val name = sanitize("${handle.ifBlank { "live" }}_live_${timestamp()}") + ".jpg"
+                val (uri, out) = openOutput(ctx, Kind.PHOTO, name, "image/jpeg", handle)
+                out.use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, it) }
+                if (Build.VERSION.SDK_INT >= 29)
+                    ctx.contentResolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+                toast(ctx, L.t(R.string.gl_snap_saved))
+            }.onFailure { XLog.log("Snapshot failed: ${it.message}"); toast(ctx, L.t(R.string.gl_snap_failed)) }
         }
     }
 

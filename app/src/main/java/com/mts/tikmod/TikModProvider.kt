@@ -66,6 +66,7 @@ class TikModProvider : ContentProvider() {
 
             when (method) {
                 "get_prefs" -> {
+                    context?.let { c -> runCatching { Prefs.migrateFocusMaster(c) } }
                     Prefs.initDefaultsIfNeeded(ctx, doRefresh = false)
                     Prefs.snapshotBundle(prefs).apply {
                         putString(Prefs.EXTRA_IPC_TOKEN, Prefs.ipcToken(ctx))
@@ -128,6 +129,15 @@ class TikModProvider : ContentProvider() {
                     val handles = ArrayList<String>()
                     if (running) st.keys().forEach { k -> if (st.optJSONObject(k)?.optString("status") == "recording") handles.add(k) }
                     Bundle().apply { putStringArrayList("handles", handles) }
+                }
+                // TikTok asked this account for a human check: TikMod's own LIVE lookups pause for 30 minutes.
+                "verify_seen" -> {
+                    val until = System.currentTimeMillis() + 30 * 60_000L
+                    if (until - Prefs.liveQuietUntil(ctx) > 60_000L) {
+                        Prefs.setString(ctx, Prefs.KEY_LIVE_QUIET_UNTIL, until.toString())
+                        com.mts.tikmod.utils.XLog.log("Provider: TikTok asked for a human check — LIVE lookups paused for 30 min")
+                    }
+                    Bundle().apply { putBoolean("success", true) }
                 }
                 "start_live_record" -> {
                     val ok = runCatching {

@@ -182,7 +182,7 @@ class LiveWatchService : Service() {
                     // Started from the TikMod app: look the stream up ourselves.
                     pendingStarts.incrementAndGet()
                     thread(name = "TikMod-RecordNow") {
-                        val room = runCatching { LiveApi.fetch(handle, Prefs.liveQuality(this, handle), com.mts.tikmod.utils.SessionVault.get(this)) }.getOrNull()
+                        val room = runCatching { LiveApi.lookup(this, handle, Prefs.liveQuality(this, handle)) }.getOrNull()
                         when {
                             room == null -> TikModDownloader.toast(this, L.t(R.string.toast_user_not_found, handle))
                             !room.live || room.flvUrls.isEmpty() -> TikModDownloader.toast(this, L.t(R.string.toast_not_live, handle))
@@ -232,7 +232,7 @@ class LiveWatchService : Service() {
         for (rec in TikModDownloader.interruptedRecordings(this)) {
             val handle = rec.owner.trim().removePrefix("@").lowercase()
             val room = if (handle == "live" || handle.isBlank()) null
-            else runCatching { LiveApi.fetch(handle, Prefs.liveQuality(this, handle), com.mts.tikmod.utils.SessionVault.get(this)) }.getOrNull()
+            else runCatching { LiveApi.lookup(this, handle, Prefs.liveQuality(this, handle)) }.getOrNull()
             if (room != null && room.live && room.flvUrls.isNotEmpty() && !sessions.containsKey(handle)) {
                 XLog.log("AutoLive: @$handle is still live — continuing the interrupted recording")
                 TikModDownloader.toast(this, L.t(R.string.toast_rec_resuming, handle))
@@ -250,6 +250,14 @@ class LiveWatchService : Service() {
             if (channels.isEmpty() && sessions.isEmpty() && pendingStarts.get() == 0) { stopSelf(); return }
             state.keys.retainAll(channels.toSet() + sessions.keys)
             var failed = false
+            // TikTok asked this account to verify itself: TikMod stays quiet for a while (recordings go on).
+            val quiet = Prefs.liveQuietUntil(this) - System.currentTimeMillis()
+            if (quiet > 0) {
+                XLog.log("AutoLive: TikTok asked for a human check, scanning paused for ${quiet / 60_000 + 1} min")
+                updateWatchNotification(channels.size)
+                synchronized(lock) { if (alive) lock.wait(quiet.coerceAtMost(5 * 60_000L)) }
+                continue
+            }
             for ((i, h) in channels.withIndex()) {
                 if (!alive) return
                 // Lookups are spaced out (a burst of identical requests every minute looks automated).
@@ -263,7 +271,9 @@ class LiveWatchService : Service() {
             updateWatchNotification(channels.size)
             // Back off while TikTok's server refuses (rate limit / check page), up to 15 minutes; a little jitter always.
             backoff = if (failed) (backoff * 2).coerceAtMost(16) else 1
+            // A round is never shorter than 4 s per channel: many channels at a short interval add up to a lot of requests.
             val base = (Prefs.string(this, Prefs.KEY_AUTO_LIVE_INTERVAL).toLongOrNull() ?: 60L).coerceIn(30L, 900L)
+                .coerceAtLeast(channels.size * 4L)
             val interval = (base * backoff).coerceAtMost(900L) * 1000L
             val jitter = (interval * (0.85 + Math.random() * 0.3)).toLong()
             synchronized(lock) { if (alive) lock.wait(jitter) }
@@ -271,7 +281,7 @@ class LiveWatchService : Service() {
     }
 
     private fun check(handle: String) {
-        val room = LiveApi.fetch(handle, Prefs.liveQuality(this, handle), com.mts.tikmod.utils.SessionVault.get(this))
+        val room = LiveApi.lookup(this, handle, Prefs.liveQuality(this, handle))
         val st = state.getOrPut(handle) { JSONObject() }
         st.put("checked", System.currentTimeMillis()).remove("error")
         // Not visible to the web lookup (a private account): TikTok itself reports its LIVE (see foundInTikTok).
@@ -412,14 +422,14 @@ class LiveWatchService : Service() {
                     this, owner = handle, title = title.ifBlank { "LIVE @$handle" },
                     urls = {
                         if (firstUrls) { firstUrls = false; initialUrls }
-                        else runCatching { LiveApi.fetch(handle, Prefs.liveQuality(this, handle), com.mts.tikmod.utils.SessionVault.get(this))?.flvUrls }.getOrNull()
+                        else runCatching { LiveApi.lookup(this, handle, Prefs.liveQuality(this, handle))?.flvUrls }.getOrNull()
                             ?.takeIf { it.isNotEmpty() }
                             ?: tiktokUrls[handle]?.takeIf { it.isNotEmpty() } // private accounts: what TikTok last loaded
                             ?: initialUrls
                     },
                     isRunning = { alive && !s.stopped },
                     // Public rooms: the API says when it's over. Private ones (not visible to it) never count as ended.
-                    isLive = { runCatching { LiveApi.fetch(handle, cookie = com.mts.tikmod.utils.SessionVault.get(this))?.live }.getOrNull()?.takeIf { !it && tiktokUrls[handle].isNullOrEmpty() }?.let { false } },
+                    isLive = { runCatching { LiveApi.lookup(this, handle)?.live }.getOrNull()?.takeIf { !it && tiktokUrls[handle].isNullOrEmpty() }?.let { false } },
                     resume = resume,
                     roomId = roomId,
                     notifId = s.notifId,
