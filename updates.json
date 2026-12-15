@@ -21,11 +21,9 @@
     {
       "version": "4.10.1",
       "date": "2026-11-23",
-      "apk": "https://github.com/Nerix-Labs/TikMod/releases/download/v4.10.1/TikMod-4.10.1.apk",
       "notes": "- HotFix: after an update TikTok kept the old TikMod (wrong texts in notifications, \"No video found\"); now it restarts itself once\n- Works on TikTok 47.9.2",
-      "size": 31279761,
-      "sha256": "dd2eadd4d20b1c0b0999e8cbe6c469366f108238e8a311d5331e628b58119cf8",
-      "beta": false
+      "beta": false,
+      "withdrawn": true
     },
     {
       "version": "4.10.0",
