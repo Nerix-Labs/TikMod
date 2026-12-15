@@ -165,6 +165,8 @@ object Prefs {
     const val KEY_BLOCK_TT_UPDATES = "key_block_tt_updates"     // Play Store may not update TikTok
 
     // "Stop the addiction" (Focus mode): what the For You feed may show, and when (see focus/Focus.kt)
+    const val KEY_FOCUS_MASTER = "key_focus_master"             // the whole system: off = nothing of it works, whatever else is set
+    const val KEY_FOCUS_PAUSE_UNTIL = "key_focus_pause_until"   // a break: off until this time (ms, "0" = no break)
     const val KEY_FOCUS_ON = "key_focus_on"                     // manual switch
     const val KEY_FOCUS_SCHEDULE = "key_focus_schedule"         // also turn on by itself in a time window
     const val KEY_FOCUS_FROM = "key_focus_from"                 // "HH:mm"
@@ -280,6 +282,8 @@ object Prefs {
         KEY_GHOST_MODE to false,
         KEY_GHOST_LIVE to true,
         KEY_BLOCK_TT_UPDATES to false,
+        KEY_FOCUS_MASTER to true,
+        KEY_FOCUS_PAUSE_UNTIL to "0",
         KEY_FOCUS_ON to false,
         KEY_FOCUS_SCHEDULE to false,
         KEY_FOCUS_FROM to "16:00",
@@ -357,6 +361,20 @@ object Prefs {
 
     private fun isOwnProcess(context: Context) = context.packageName == BuildConfig.APPLICATION_ID
 
+    /**
+     * 4.13: "Stop the addiction" got one main switch. Before it, turning the mode off only stopped the manual part
+     * while bedtime / smart mode / the schedule went on working. An existing install keeps the main switch on only if
+     * the mode was really switched on (by hand or by a schedule); otherwise it starts off, as the user last left it.
+     */
+    fun migrateFocusMaster(context: Context) {
+        if (!isOwnProcess(context)) return
+        val sp = getSP(context) ?: return
+        if (sp.contains(KEY_FOCUS_MASTER)) return
+        val wasUsed = sp.contains(KEY_FOCUS_ON) || sp.contains(KEY_FOCUS_DYNAMIC) || sp.contains(KEY_BEDTIME_ON)
+        val on = !wasUsed || sp.getBoolean(KEY_FOCUS_ON, false) || sp.getBoolean(KEY_FOCUS_SCHEDULE, false)
+        sp.edit().putBoolean(KEY_FOCUS_MASTER, on).apply()
+    }
+
     /** Reads one key from SharedPreferences with type safety (a type change never crashes). */
     private fun readTyped(sp: SharedPreferences, key: String, def: Any): Any = runCatching {
         when (def) {
@@ -376,6 +394,7 @@ object Prefs {
     }
 
     fun initDefaultsIfNeeded(context: Context, doRefresh: Boolean = true) {
+        runCatching { migrateFocusMaster(context) } // before the default (on) is written for it
         runCatching {
             val sp = getSP(context) ?: return
             val editor = sp.edit()

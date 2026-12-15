@@ -113,7 +113,7 @@ class GhostLiveActivity : ComponentActivity() {
                 runOnUiThread {
                     if (room == null || !room.live) { state.value = "ended"; return@runOnUiThread }
                     title.value = room.title; owner.value = room.handle
-                    room.flvUrls.forEach { sources += it to false }
+                    room.playUrls.forEach { sources += it to false }
                     room.hlsUrls.forEach { sources += it to true }
                     playCurrent()
                 }
@@ -126,7 +126,7 @@ class GhostLiveActivity : ComponentActivity() {
             val inHls = intent.getStringArrayListExtra(EXTRA_HLS).orEmpty()
             val who = owner.value.removePrefix("@").trim()
             fun start(web: LiveApi.Room?) {
-                web?.takeIf { it.live }?.flvUrls?.forEach { sources += it to false }
+                web?.takeIf { it.live }?.playUrls?.forEach { sources += it to false }
                 inFlv.forEach { u -> if (sources.none { it.first == u }) sources += u to false }
                 web?.takeIf { it.live }?.hlsUrls?.forEach { sources += it to true }
                 inHls.forEach { u -> if (sources.none { it.first == u }) sources += u to true }

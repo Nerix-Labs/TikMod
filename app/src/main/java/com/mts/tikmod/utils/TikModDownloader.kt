@@ -500,6 +500,9 @@ object TikModDownloader {
         }
     }
 
+    /** A connection in another video codec than the recording's (see recordAndSave). */
+    private class WrongCodec(msg: String) : Exception(msg)
+
     private val activeLiveTemps: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
 
     private fun recordAndSave(
@@ -518,6 +521,8 @@ object TikModDownloader {
         var emptySegments = 0
         var urlIndex = 0
         var currentUrls = urls()
+        val wrongCodec = HashSet<Int>()
+        var skipWait = false
         // A LIVE drops for many reasons that aren't its end (the host's phone switches networks, the CDN node
         // restarts, a signed URL expires, our Wi-Fi naps): keep trying for [PATIENCE_MS] after the last data, with
         // growing pauses, before calling it over. A check that says the LIVE has ended stops right away.
@@ -534,6 +539,9 @@ object TikModDownloader {
                     currentUrls = urls(); urlIndex = 0
                     if (currentUrls.isEmpty()) { failures++; sleepWhile(isRunning, 3000); continue }
                 }
+                // Addresses that turned out to be in the other codec are passed over (one file holds one codec).
+                if (wrongCodec.size >= currentUrls.size) wrongCodec.clear()
+                while ((urlIndex % currentUrls.size) in wrongCodec) urlIndex++
                 val url = currentUrls[urlIndex % currentUrls.size]
                 var tagsThisSegment = 0
                 var conn: HttpURLConnection? = null
@@ -544,8 +552,26 @@ object TikModDownloader {
                     conn.inputStream.use { input ->
                         val reader = FlvRemuxer.Reader(input)
                         reader.readHeader()
+                        // Look at the stream's video config first: a recording keeps one codec (the broadcaster's own
+                        // H.265 stream or TikTok's H.264 copy). A connection in the other one goes to the next address,
+                        // unless every address is in it.
+                        val head = ArrayList<FlvRemuxer.Tag>()
+                        val want = writer?.videoCodec
+                        if (want != null) {
+                            while (head.size < 60) {
+                                val tag = reader.next() ?: break
+                                head += tag
+                                val c = FlvRemuxer.configCodec(tag) ?: continue
+                                if (c != want && wrongCodec.size + 1 < currentUrls.size) {
+                                    wrongCodec += urlIndex % currentUrls.size
+                                    throw WrongCodec("codec $c, recording is $want")
+                                }
+                                break
+                            }
+                        }
                         val w = writer ?: FlvRemuxer.Writer(out, reader.hasAudio, reader.hasVideo).also { writer = it }
                         w.startSegment()
+                        head.forEach { w.write(it); tagsThisSegment++ }
                         var lastUi = 0L
                         var lastProgressAt = System.currentTimeMillis()
                         var lastDur = w.durationMs
@@ -566,16 +592,22 @@ object TikModDownloader {
                     }
                 } catch (t: Throwable) {
                     if (!isRunning()) break
-                    failures++
-                    // Same URL once more first (most drops are momentary), then the next one, with fresh URLs
-                    // (signed URLs expire) from the second failure on.
-                    if (failures >= 2) { currentUrls = urls().ifEmpty { currentUrls }; urlIndex = if (failures % 3 == 0) urlIndex + 1 else 0 }
-                    XLog.log("LiveRecorder[$owner]: reconnect #$failures in ${backoff}ms (${t.message})")
+                    if (t is WrongCodec) {
+                        // Not a failure: try the next address at once.
+                        XLog.log("LiveRecorder[$owner]: ${t.message}: next address"); urlIndex++; skipWait = true
+                    } else {
+                        failures++
+                        // Same URL once more first (most drops are momentary), then the next one, with fresh URLs
+                        // (signed URLs expire) from the second failure on.
+                        if (failures >= 2) { currentUrls = urls().ifEmpty { currentUrls }; urlIndex = if (failures % 3 == 0) urlIndex + 1 else 0 }
+                        XLog.log("LiveRecorder[$owner]: reconnect #$failures in ${backoff}ms (${t.message})")
+                    }
                 } finally {
                     runCatching { conn?.disconnect() }
                     onConn(null)
                 }
                 if (isRunning()) {
+                    if (skipWait) { skipWait = false; continue }
                     if (tagsThisSegment == 0) emptySegments++ else emptySegments = 0
                     sleepWhile(isRunning, backoff)
                     backoff = (backoff * 2).coerceAtMost(15_000L)
@@ -755,7 +787,8 @@ object TikModDownloader {
             anims[e.effectId] = ChatLog.asset(ctx, e.effectId)?.let { GiftEffects.prepare(ctx, it, portrait = true) }
         }
         val gifts = giftGroups.mapNotNull { (e, count) ->
-            videoMs(e.t).takeIf { it >= 0 }?.let { ChatBurner.Gift(it, e.nick, L.t(R.string.gift_sent, e.text), count, icons[e.url], anims[e.effectId]) }
+            videoMs(e.t).takeIf { it >= 0 }?.let { ChatBurner.Gift(it, e.nick, L.t(R.string.gift_sent, e.text), count, icons[e.url], anims[e.effectId],
+                big = e.effect || e.diamonds * count >= 99) }
         }
         XLog.log("LiveRecorder[$owner]: ${lines.size} comments, ${gifts.size} gifts ($giftLevel, ${gifts.count { it.anim != null }} animated of ${anims.size} effects) for room $roomId")
         if (lines.isEmpty() && gifts.isEmpty()) return null

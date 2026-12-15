@@ -18,6 +18,15 @@ object Changelog {
 
     val versions: List<Version> = listOf(
         Version(
+            "4.13.0", "2026-12-15", listOf(
+                Item(Icons.Rounded.Sensors, R.string.cl4130_live, R.string.cl4130_live_desc) { Neon.Pink },
+                Item(Icons.Rounded.Healing, R.string.cl4130_green, R.string.cl4130_green_desc) { Neon.Lime },
+                Item(Icons.Rounded.CardGiftcard, R.string.cl4130_gifts, R.string.cl4130_gifts_desc) { Neon.Amber },
+                Item(Icons.Rounded.SelfImprovement, R.string.cl4130_focus, R.string.cl4130_focus_desc) { Neon.Lime },
+                Item(Icons.Rounded.AutoAwesome, R.string.cl4130_motion, R.string.cl4130_motion_desc) { Neon.Cyan },
+            )
+        ),
+        Version(
             "4.12.0", "2026-12-13", listOf(
                 Item(Icons.Rounded.Hub, R.string.cl4120_design, R.string.cl4120_design_desc) { Neon.Cyan },
                 Item(Icons.Rounded.VisibilityOff, R.string.cl4120_ghost, R.string.cl4120_ghost_desc) { Neon.Violet },

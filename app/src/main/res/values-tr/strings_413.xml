@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TikMod 4.13 strings -->
+<resources>
+    <string name="f4_master_off">Kapalı: hiçbir parçası çalışmıyor</string>
+    <string name="f4_master_off_sub">Program, uyku saati, akıllı mod ve sınır da kapalı. Kullanmak için açın.</string>
+    <string name="f4_paused">%1$s saatine kadar molada</string>
+    <string name="f4_paused_sub">Mola bitince kendiliğinden döner.</string>
+    <string name="f4_paused_short">%1$s saatine kadar mola</string>
+    <string name="f4_armed">Zamanını bekliyor</string>
+    <string name="f4_armed_sub">Kendiliğinden açılır: %1$s</string>
+    <string name="f4_off_all">Hepsini kapat</string>
+    <string name="f4_pause">Mola</string>
+    <string name="f4_pause_15">15 dk</string>
+    <string name="f4_pause_60">1 saat</string>
+    <string name="f4_pause_morning">Sabaha kadar</string>
+    <string name="f4_resume">Şimdi dön</string>
+    <string name="f4_toast_all_off">Bağımlılığı durdur tamamen kapalı</string>
+    <string name="f4_toast_paused">%1$s saatine kadar molada</string>
+    <string name="cl4130_live">LIVE kayıtları: gerçek yayın</string>
+    <string name="cl4130_live_desc">TikMod artık yayıncının kendi yayınını kaydediyor: TikTok’ta gördüğünüz aynı görüntü, tam kalitede ve yaklaşık 10 saniye önce. Yayında olmayan filtre ya da yer tutucu görüntüler artık yok.</string>
+    <string name="cl4130_green">Yeşil ekran yok</string>
+    <string name="cl4130_green_desc">Bir savaş ya da ortak yayın başladığında veya bittiğinde görüntü boyutu değişir. Kayıtlar artık bunu yönetiyor: yeşil ya da çizgili görüntü yok, ileri sarma her yerde çalışıyor.</string>
+    <string name="cl4130_gifts">Hareket eden hediyeler</string>
+    <string name="cl4130_gifts_desc">Hediye afişleri kayarak giriyor, kombolar zıplıyor ve büyük hediyeler kayıtlarınızda tam ekran bir an kazanıyor, TikTok animasyonlarını yüklememiş olsa bile.</string>
+    <string name="cl4130_focus">Bağımlılığı durdur, düzeltildi</string>
+    <string name="cl4130_focus_desc">Her şeyi gerçekten kapatan tek bir ana anahtar (program, uyku saati ve akıllı mod da), 15 dakika, bir saat ya da sabaha kadar mola, ve neden açık olduğunu söylüyor.</string>
+    <string name="cl4130_motion">Her yerde animasyon</string>
+    <string name="cl4130_motion_desc">Açılış girişi, zıplayan dock, bir modu açınca ışık patlaması, hareket eden kayıt çubukları ve daha akıcı sayfalar, telefonun animasyonları hızlandırılmış olsa bile.</string>
+</resources>

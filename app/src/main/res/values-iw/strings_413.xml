@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TikMod 4.13 strings -->
+<resources>
+    <string name="f4_master_off">כבוי: שום חלק לא פועל</string>
+    <string name="f4_master_off_sub">גם התזמון, שעת השינה, המצב החכם והמגבלה כבויים. הדליקו כדי להשתמש בהם.</string>
+    <string name="f4_paused">בהפסקה עד %1$s</string>
+    <string name="f4_paused_sub">חוזר לבד בסוף ההפסקה.</string>
+    <string name="f4_paused_short">הפסקה עד %1$s</string>
+    <string name="f4_armed">מחכה לזמן שלו</string>
+    <string name="f4_armed_sub">נדלק לבד: %1$s</string>
+    <string name="f4_off_all">לכבות הכל</string>
+    <string name="f4_pause">הפסקה</string>
+    <string name="f4_pause_15">15 דק׳</string>
+    <string name="f4_pause_60">שעה</string>
+    <string name="f4_pause_morning">עד הבוקר</string>
+    <string name="f4_resume">לחזור עכשיו</string>
+    <string name="f4_toast_all_off">עצירת ההתמכרות כבויה, לגמרי</string>
+    <string name="f4_toast_paused">בהפסקה עד %1$s</string>
+    <string name="cl4130_live">הקלטות לייב: השידור האמיתי</string>
+    <string name="cl4130_live_desc">TikMod מקליט עכשיו את השידור המקורי של המשדר: אותה תמונה שרואים ב-TikTok, באיכות מלאה ובערך 10 שניות מוקדם יותר. בלי פילטרים או תמונות חלופיות שלא היו בשידור.</string>
+    <string name="cl4130_green">בלי מסך ירוק</string>
+    <string name="cl4130_green_desc">כשקרב או שידור משותף מתחיל או נגמר, גודל התמונה משתנה. ההקלטות מטפלות בזה עכשיו: בלי תמונה ירוקה או מפוספסת, והדילוג עובד בכל מקום.</string>
+    <string name="cl4130_gifts">מתנות שזזות</string>
+    <string name="cl4130_gifts_desc">באנרים של מתנות נכנסים בהחלקה, הקומבו קופץ, ומתנות גדולות מקבלות רגע על כל המסך בהקלטות, גם כש-TikTok לא טען את האנימציה שלהן.</string>
+    <string name="cl4130_focus">עצירת ההתמכרות, מתוקנת</string>
+    <string name="cl4130_focus_desc">מתג ראשי אחד שבאמת מכבה הכל (גם תזמון, שעת שינה ומצב חכם), הפסקה לרבע שעה, לשעה או עד הבוקר, והוא אומר למה הוא דולק.</string>
+    <string name="cl4130_motion">אנימציות בכל מקום</string>
+    <string name="cl4130_motion_desc">פתיח בהפעלה, סרגל שקופץ, הבזק אור כשמדליקים מצב, פסי הקלטה שזזים ודפים חלקים יותר, גם כשהאנימציות בטלפון מואצות.</string>
+</resources>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TikMod 4.13 strings -->
+<resources>
+    <string name="f4_master_off">已关闭：全部不起作用</string>
+    <string name="f4_master_off_sub">定时、睡眠时间、智能模式和限制也都关闭。打开后才能使用。</string>
+    <string name="f4_paused">休息到 %1$s</string>
+    <string name="f4_paused_sub">休息结束后自动恢复。</string>
+    <string name="f4_paused_short">休息到 %1$s</string>
+    <string name="f4_armed">等待生效时间</string>
+    <string name="f4_armed_sub">自动开启：%1$s</string>
+    <string name="f4_off_all">全部关闭</string>
+    <string name="f4_pause">休息</string>
+    <string name="f4_pause_15">15 分钟</string>
+    <string name="f4_pause_60">1 小时</string>
+    <string name="f4_pause_morning">到早上</string>
+    <string name="f4_resume">立即恢复</string>
+    <string name="f4_toast_all_off">戒瘾模式已完全关闭</string>
+    <string name="f4_toast_paused">休息到 %1$s</string>
+    <string name="cl4130_live">直播录制：真正的直播流</string>
+    <string name="cl4130_live_desc">TikMod 现在录制主播自己的直播流：与 TikTok 中看到的画面相同，全画质，且早约 10 秒。不再出现直播间里没有的滤镜或占位画面。</string>
+    <string name="cl4130_green">告别绿屏</string>
+    <string name="cl4130_green_desc">PK 或连麦开始或结束时，画面尺寸会变化。录制现在能正确处理：不再有绿色或条纹画面，任意位置都能拖动。</string>
+    <string name="cl4130_gifts">会动的礼物</string>
+    <string name="cl4130_gifts_desc">礼物横幅滑入、连击弹跳，大礼物在录像中拥有全屏时刻，即使 TikTok 没有加载它们的动画。</string>
+    <string name="cl4130_focus">戒瘾模式，已修复</string>
+    <string name="cl4130_focus_desc">一个真正关闭一切的总开关（定时、睡眠时间和智能模式也包括在内），可休息 15 分钟、1 小时或到早上，并告诉你为什么开着。</string>
+    <string name="cl4130_motion">处处都有动画</string>
+    <string name="cl4130_motion_desc">启动动画、会弹跳的底栏、开启模式时的光芒、跳动的录制条和更流畅的页面，即使手机动画被加速。</string>
+</resources>

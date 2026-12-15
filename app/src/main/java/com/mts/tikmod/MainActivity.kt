@@ -83,7 +83,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         startTab = intent?.getStringExtra("tab")
         LiveWatchService.sync(this)
-        setContent {
+        // TikMod's animations at least at normal speed, even when the phone's animation speed is turned up (see Motion).
+        setContent(parent = com.mts.tikmod.ui.Motion.recomposer(this)) {
             var themeKey by remember { mutableStateOf(Prefs.string(this, Prefs.KEY_UI_THEME)) }
             val mode = when (themeKey) { "dynamic" -> ThemeMode.DYNAMIC; "system" -> ThemeMode.SYSTEM; "studio" -> ThemeMode.STUDIO; else -> ThemeMode.NEON }
             TikModTheme(mode) {
@@ -141,6 +142,7 @@ private fun TikModApp(startTab: String?, onThemeChange: (String) -> Unit) {
     // "What's new" opens by itself once after every update; the history sheet from Home → Updates.
     var showWhatsNew by remember { mutableStateOf(Updater.shouldShowWhatsNew(ctx) && Changelog.forVersion(BuildConfig.VERSION_NAME) != null) }
     var showHistory by remember { mutableStateOf(false) }
+    var introDone by remember { mutableStateOf(com.mts.tikmod.ui.BootIntro.played) }
     LaunchedEffect(Unit) { Updater.checkIfDue(ctx, Prefs.bool(ctx, Prefs.KEY_AUTO_UPDATE_CHECK)) }
 
     // No Scaffold/Surface here, so set the default text color explicitly (otherwise it's black in dark mode).
@@ -216,8 +218,10 @@ private fun TikModApp(startTab: String?, onThemeChange: (String) -> Unit) {
                 .background(MaterialTheme.colorScheme.background.copy(alpha = 0.94f))
         )
         FloatingNav(screen, Modifier.align(Alignment.BottomCenter)) { screen = it }
+        com.mts.tikmod.ui.BootIntroOverlay { introDone = true }
     }
-    if (showWhatsNew) Changelog.forVersion(BuildConfig.VERSION_NAME)?.let { v ->
+    // "What's new" waits for the intro to finish.
+    if (showWhatsNew && introDone) Changelog.forVersion(BuildConfig.VERSION_NAME)?.let { v ->
         WhatsNewSheet(v) { showWhatsNew = false; Updater.markWhatsNewSeen(ctx) }
     }
     if (showHistory) HistorySheet { showHistory = false }
@@ -287,7 +291,8 @@ private fun FloatingNav(current: Screen, modifier: Modifier = Modifier, onSelect
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
-                    Icon(s.icon, s.label, tint = fg, modifier = Modifier.size(22.dp))
+                    val pop by animateFloatAsState(if (on) 1.18f else 1f, spring(Spring.DampingRatioHighBouncy, Spring.StiffnessLow), label = "pop")
+                    Icon(s.icon, s.label, tint = fg, modifier = Modifier.size(22.dp).graphicsLayer { scaleX = pop; scaleY = pop; rotationZ = (pop - 1f) * -40f })
                     if (on) {
                         Spacer(Modifier.width(8.dp))
                         Text(s.label, color = fg, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -347,7 +352,8 @@ private fun HomeScreen(active: Boolean, onShowHistory: () -> Unit, onOpenSetting
     var ghost by remember { mutableStateOf(Prefs.isGhost(ctx)) }
     var autoLive by remember { mutableStateOf(Prefs.bool(ctx, Prefs.KEY_AUTO_LIVE)) }
     var ads by remember { mutableStateOf(Prefs.bool(ctx, Prefs.KEY_REMOVE_ADS)) }
-    var focus by remember { mutableStateOf(Prefs.bool(ctx, Prefs.KEY_FOCUS_DYNAMIC)) }
+    // "Stop the addiction" here is its main switch: off = nothing of it works (schedule, bedtime, smart mode included).
+    var focus by remember { mutableStateOf(com.mts.tikmod.focus.Focus.state(ctx).let { it.master && (it.active || it.armed.isNotEmpty()) }) }
     val d by com.mts.tikmod.ui.rememberBento()
 
     // The console: brand, search and settings, then the system read-out.
@@ -373,8 +379,13 @@ private fun HomeScreen(active: Boolean, onShowHistory: () -> Unit, onOpenSetting
                 onToggle = { autoLive = it; Prefs.setBool(ctx, Prefs.KEY_AUTO_LIVE, it); LiveWatchService.sync(ctx) }, onOpen = { onGo("live") })
             com.mts.tikmod.ui.ModeCard(Icons.Rounded.Block, L.t(R.string.feed_ads), L.t(R.string.mode_ads_desc), ads, Neon.Amber,
                 onToggle = { ads = it; Prefs.setBool(ctx, Prefs.KEY_REMOVE_ADS, it) }, onOpen = { onGo("feed") })
-            com.mts.tikmod.ui.ModeCard(Icons.Rounded.SelfImprovement, L.t(R.string.focus_dyn_on), L.t(R.string.mode_focus_desc), focus, Neon.Lime,
-                onToggle = { focus = it; Prefs.setBool(ctx, Prefs.KEY_FOCUS_DYNAMIC, it) }, onOpen = { onGo("focus") })
+            com.mts.tikmod.ui.ModeCard(Icons.Rounded.SelfImprovement, L.t(R.string.focus_title), L.t(R.string.mode_focus_desc), focus, Neon.Lime,
+                onToggle = {
+                    focus = it
+                    // On with nothing set up: the smart mode (calms the feed the longer you scroll), as this card always did.
+                    if (it && com.mts.tikmod.focus.Focus.armed(ctx).isEmpty()) Prefs.setBool(ctx, Prefs.KEY_FOCUS_DYNAMIC, true)
+                    com.mts.tikmod.focus.Focus.setMaster(ctx, it)
+                }, onOpen = { onGo("focus") })
         }
     }
 
@@ -1229,7 +1240,9 @@ private fun FeedScreen(onOpenFocus: () -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             TileRow {
                 NavTile(Icons.Rounded.SelfImprovement, L.t(R.string.focus_title), "", L.t(R.string.focus_open), Neon.Lime, height = 150.dp) { onOpenFocus() }
-                SwitchTile(Icons.Rounded.AutoGraph, L.t(R.string.focus_dyn_on), Prefs.KEY_FOCUS_DYNAMIC, Neon.Lime, height = 150.dp)
+                SwitchTile(Icons.Rounded.AutoGraph, L.t(R.string.focus_dyn_on), Prefs.KEY_FOCUS_DYNAMIC, Neon.Lime, height = 150.dp) {
+                    if (it) Prefs.setBool(ctx, Prefs.KEY_FOCUS_MASTER, true)
+                }
             }
             TileRow {
                 SwitchTile(Icons.Rounded.Block, L.t(R.string.feed_ads), Prefs.KEY_REMOVE_ADS, Neon.Amber, sub = "%,d".format(blocked), height = 150.dp)

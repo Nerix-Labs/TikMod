@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TikMod 4.13 strings -->
+<resources>
+    <string name="f4_master_off">Выключено: ничего не работает</string>
+    <string name="f4_master_off_sub">Расписание, время сна, умный режим и лимит тоже выключены. Включите, чтобы ими пользоваться.</string>
+    <string name="f4_paused">Перерыв до %1$s</string>
+    <string name="f4_paused_sub">Вернётся сам после перерыва.</string>
+    <string name="f4_paused_short">Перерыв до %1$s</string>
+    <string name="f4_armed">Ждёт своего времени</string>
+    <string name="f4_armed_sub">Включается сам: %1$s</string>
+    <string name="f4_off_all">Выключить всё</string>
+    <string name="f4_pause">Перерыв</string>
+    <string name="f4_pause_15">15 мин</string>
+    <string name="f4_pause_60">1 час</string>
+    <string name="f4_pause_morning">До утра</string>
+    <string name="f4_resume">Вернуть сейчас</string>
+    <string name="f4_toast_all_off">«Стоп зависимости» выключен полностью</string>
+    <string name="f4_toast_paused">Перерыв до %1$s</string>
+    <string name="cl4130_live">Записи эфиров: настоящий поток</string>
+    <string name="cl4130_live_desc">TikMod теперь записывает собственный поток автора: ту же картинку, что в TikTok, в полном качестве и примерно на 10 секунд раньше. Больше никаких фильтров и заглушек, которых не было в эфире.</string>
+    <string name="cl4130_green">Больше никакого зелёного экрана</string>
+    <string name="cl4130_green_desc">Когда начинается или заканчивается батл или совместный эфир, размер картинки меняется. Теперь записи это учитывают: без зелёной или полосатой картинки, перемотка работает везде.</string>
+    <string name="cl4130_gifts">Подарки в движении</string>
+    <string name="cl4130_gifts_desc">Баннеры подарков выезжают, комбо подпрыгивают, а большие подарки получают полноэкранный момент в записях, даже если TikTok не загрузил их анимацию.</string>
+    <string name="cl4130_focus">«Стоп зависимости» исправлен</string>
+    <string name="cl4130_focus_desc">Один главный переключатель, который действительно выключает всё (и расписание, и время сна, и умный режим), перерыв на 15 минут, час или до утра, и он говорит, почему включён.</string>
+    <string name="cl4130_motion">Анимации везде</string>
+    <string name="cl4130_motion_desc">Заставка при запуске, прыгающая панель, вспышка при включении режима, движущиеся полосы записи и более плавные страницы, даже если анимации телефона ускорены.</string>
+</resources>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TikMod 4.13 strings -->
+<resources>
+    <string name="f4_master_off">Aus: nichts davon wirkt</string>
+    <string name="f4_master_off_sub">Zeitplan, Schlafenszeit, smarter Modus und Limit sind auch aus. Einschalten, um sie zu nutzen.</string>
+    <string name="f4_paused">Pause bis %1$s</string>
+    <string name="f4_paused_sub">Geht nach der Pause von selbst weiter.</string>
+    <string name="f4_paused_short">Pause bis %1$s</string>
+    <string name="f4_armed">Wartet auf seine Zeit</string>
+    <string name="f4_armed_sub">Schaltet sich selbst ein: %1$s</string>
+    <string name="f4_off_all">Alles ausschalten</string>
+    <string name="f4_pause">Pause</string>
+    <string name="f4_pause_15">15 Min.</string>
+    <string name="f4_pause_60">1 Stunde</string>
+    <string name="f4_pause_morning">Bis morgen früh</string>
+    <string name="f4_resume">Jetzt weiter</string>
+    <string name="f4_toast_all_off">Sucht-Stopp ist aus, komplett</string>
+    <string name="f4_toast_paused">Pause bis %1$s</string>
+    <string name="cl4130_live">LIVE-Aufnahmen: der echte Stream</string>
+    <string name="cl4130_live_desc">TikMod nimmt jetzt den eigenen Stream des Streamers auf: dasselbe Bild wie in TikTok, in voller Qualität und etwa 10 Sekunden früher. Keine Filter oder Platzhalter mehr, die nicht im Raum waren.</string>
+    <string name="cl4130_green">Kein grünes Bild mehr</string>
+    <string name="cl4130_green_desc">Wenn ein Battle oder ein Co-Host beginnt oder endet, ändert sich die Bildgröße. Aufnahmen kommen jetzt damit klar: kein grünes oder gestreiftes Bild, und Spulen funktioniert überall.</string>
+    <string name="cl4130_gifts">Geschenke in Bewegung</string>
+    <string name="cl4130_gifts_desc">Geschenk-Banner gleiten herein, Combos springen, und große Geschenke bekommen einen Vollbild-Moment in deinen Aufnahmen, auch wenn TikTok ihre Animation nicht geladen hat.</string>
+    <string name="cl4130_focus">Sucht-Stopp, repariert</string>
+    <string name="cl4130_focus_desc">Ein Hauptschalter, der wirklich alles ausschaltet (auch Zeitplan, Schlafenszeit und smarten Modus), eine Pause für 15 Minuten, eine Stunde oder bis morgen früh, und er sagt, warum er an ist.</string>
+    <string name="cl4130_motion">Animationen überall</string>
+    <string name="cl4130_motion_desc">Ein Start-Intro, ein Dock, das hüpft, ein Lichtblitz beim Einschalten eines Modus, Aufnahme-Balken, die sich bewegen, und flüssigere Seiten, auch wenn die Animationen des Handys beschleunigt sind.</string>
+</resources>

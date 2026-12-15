@@ -155,6 +155,9 @@ private fun Hero(st: Focus.State, version: Int, changed: () -> Unit) {
                 Text(headline(st), fontWeight = FontWeight.Black, fontSize = 17.sp,
                     color = if (st.active) Neon.Lime else MaterialTheme.colorScheme.onSurface, lineHeight = 21.sp)
                 val sub = when {
+                    !st.master -> L.t(R.string.f4_master_off_sub)
+                    st.paused > 0 -> L.t(R.string.f4_paused_sub)
+                    !st.active && st.armed.isNotEmpty() -> L.t(R.string.f4_armed_sub, whyText(st.armed))
                     !st.active -> L.t(R.string.f3_off_short, (target * 100).roundToInt())
                     now + 0.01f < target -> L.t(R.string.f3_ramping, (now * 100).roundToInt(), (target * 100).roundToInt())
                     else -> L.t(R.string.f3_now_label, (now * 100).roundToInt())
@@ -209,7 +212,9 @@ private fun Gauge(value: Float, active: Boolean, size: Dp, compact: Boolean = fa
 
 private fun timeOf(ctx: android.content.Context, ms: Long): String = android.text.format.DateFormat.getTimeFormat(ctx).format(Date(ms))
 
-private fun whyText(st: Focus.State): String = st.why.filter { it != Focus.Why.MANUAL }.joinToString(" · ") { w ->
+private fun whyText(st: Focus.State): String = whyText(st.why)
+
+private fun whyText(set: Set<Focus.Why>): String = set.filter { it != Focus.Why.MANUAL }.joinToString(" · ") { w ->
     L.t(when (w) {
         Focus.Why.WINDOW -> R.string.focus_why_window
         Focus.Why.BEDTIME -> R.string.focus_why_bedtime
@@ -224,6 +229,9 @@ private fun whyText(st: Focus.State): String = st.why.filter { it != Focus.Why.M
 private fun headline(st: Focus.State): String {
     val ctx = LocalContext.current
     return when {
+        !st.master -> L.t(R.string.f4_master_off)
+        st.paused > 0 -> L.t(R.string.f4_paused, timeOf(ctx, st.paused))
+        !st.active && st.armed.isNotEmpty() -> L.t(R.string.f4_armed)
         !st.active -> L.t(R.string.f2_off_title)
         Focus.Why.MANUAL in st.why && st.why.size == 1 && st.until > 0 ->
             L.t(R.string.f2_on_until, timeOf(ctx, st.until), ((st.until - System.currentTimeMillis()) / 60_000L + 1).toInt().coerceAtLeast(1))
@@ -241,14 +249,34 @@ private fun durationLabel(min: Int): String = when (min) {
     else -> L.t(R.string.focus_minutes, min)
 }
 
-/** Off: drag "for how long", then one big Start. On: "+30 min" and "turn off". */
+/**
+ * Off: drag "for how long", then one big Start. On (by hand or by itself): a break (15 min / 1 h / until the
+ * morning) and "turn off everything" (the main switch: nothing of it works until it's turned on again). On a break:
+ * back now. Before 4.13 "turn off" only stopped the manual part, and bedtime / smart mode went on working.
+ */
 @Composable
 private fun StartStop(st: Focus.State, onChanged: () -> Unit) {
     val ctx = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val manual = Focus.Why.MANUAL in st.why
     var idx by rememberSaveable { mutableIntStateOf(3) }
-    AnimatedVisibility(!manual, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+    var pausePick by remember { mutableStateOf(false) }
+    fun offAll() {
+        Focus.setMaster(ctx, false); onChanged()
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        Toast.makeText(ctx, L.t(R.string.f4_toast_all_off), Toast.LENGTH_LONG).show()
+    }
+    // ---- on a break
+    AnimatedVisibility(st.paused > 0, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            BigButton(L.t(R.string.f4_resume), Icons.Rounded.PlayArrow, Neon.Lime, filled = true, modifier = Modifier.weight(1f)) {
+                Focus.resume(ctx); onChanged()
+            }
+            BigButton(L.t(R.string.f4_off_all), Icons.Rounded.PowerSettingsNew, Neon.Pink, filled = false, modifier = Modifier.weight(1f)) { offAll() }
+        }
+    }
+    // ---- off: start now
+    AnimatedVisibility(!st.active && st.paused <= 0, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
         Column {
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(L.t(R.string.f3_duration), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Subtle, modifier = Modifier.weight(1f))
@@ -263,22 +291,39 @@ private fun StartStop(st: Focus.State, onChanged: () -> Unit) {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 Toast.makeText(ctx, L.t(R.string.f2_toast_on), Toast.LENGTH_SHORT).show()
             }
+            // Rules are waiting for their time: say so, and let them be switched off in one tap.
+            if (st.master && st.armed.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                BigButton(L.t(R.string.f4_off_all), Icons.Rounded.PowerSettingsNew, Neon.Pink, filled = false) { offAll() }
+            }
         }
     }
-    AnimatedVisibility(manual, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (st.until > 0) BigButton(L.t(R.string.f2_extend), Icons.Rounded.MoreTime, Neon.Lime, filled = false, modifier = Modifier.weight(1f)) {
-                Focus.extend(ctx, 30); onChanged()
+    // ---- on
+    AnimatedVisibility(st.active, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (manual && st.until > 0) BigButton(L.t(R.string.f2_extend), Icons.Rounded.MoreTime, Neon.Lime, filled = false, modifier = Modifier.weight(1f)) {
+                    Focus.extend(ctx, 30); onChanged()
+                }
+                BigButton(L.t(R.string.f4_pause), Icons.Rounded.Pause, Neon.Amber, filled = false, modifier = Modifier.weight(1f)) { pausePick = !pausePick }
+                BigButton(L.t(R.string.f4_off_all), Icons.Rounded.PowerSettingsNew, Neon.Pink, filled = false, modifier = Modifier.weight(1f)) { offAll() }
             }
-            BigButton(L.t(R.string.f2_stop), Icons.Rounded.PowerSettingsNew, Neon.Pink, filled = false, modifier = Modifier.weight(1f)) {
-                Focus.stop(ctx); onChanged()
+            AnimatedVisibility(pausePick, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(15 to L.t(R.string.f4_pause_15), 60 to L.t(R.string.f4_pause_60), -1 to L.t(R.string.f4_pause_morning)).forEach { (m, label) ->
+                        BigButton(label, null, Neon.Amber, filled = false, modifier = Modifier.weight(1f)) {
+                            Focus.pause(ctx, m); pausePick = false; onChanged()
+                            Toast.makeText(ctx, L.t(R.string.f4_toast_paused, timeOf(ctx, Focus.pausedUntil(ctx))), Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun BigButton(label: String, icon: ImageVector, accent: Color, filled: Boolean, modifier: Modifier = Modifier.fillMaxWidth(), onClick: () -> Unit) {
+private fun BigButton(label: String, icon: ImageVector?, accent: Color, filled: Boolean, modifier: Modifier = Modifier.fillMaxWidth(), onClick: () -> Unit) {
     var pressed by remember { mutableStateOf(false) }
     val sc by animateFloatAsState(if (pressed) 0.96f else 1f, spring(Spring.DampingRatioMediumBouncy), label = "press")
     LaunchedEffect(pressed) { if (pressed) { delay(140); pressed = false } }
@@ -291,9 +336,15 @@ private fun BigButton(label: String, icon: ImageVector, accent: Color, filled: B
             .padding(vertical = 14.dp, horizontal = 12.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, null, tint = if (filled) Neon.OnAccent else accent, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(label, fontWeight = FontWeight.Black, fontSize = 15.sp, color = if (filled) Neon.OnAccent else accent, maxLines = 1)
+        if (icon != null) {
+            Icon(icon, null, tint = if (filled) Neon.OnAccent else accent, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(label, fontWeight = FontWeight.Black, fontSize = 15.sp, color = if (filled) Neon.OnAccent else accent, maxLines = 1)
+        } else {
+            // Short choices side by side: no icon, and a long translation may take two lines.
+            Text(label, fontWeight = FontWeight.Black, fontSize = 14.sp, lineHeight = 16.sp, color = if (filled) Neon.OnAccent else accent,
+                maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
     }
 }
 
@@ -690,7 +741,10 @@ private fun LearnedGroup(title: String, emoji: String, items: List<Pair<String, 
 // ------------------------------------------------------------------ tab: automatic
 
 @Composable
-private fun AutoTab(changed: () -> Unit) {
+private fun AutoTab(changed0: () -> Unit) {
+    val ctx = LocalContext.current
+    // Switching a rule on also switches the main switch on: otherwise it would wait behind a switched-off mode.
+    val changed: () -> Unit = { if (Focus.armed(ctx).isNotEmpty() && !Focus.masterOn(ctx)) Prefs.setBool(ctx, Prefs.KEY_FOCUS_MASTER, true); changed0() }
     DynamicSection(changed)
     Section(Icons.Rounded.EventRepeat, L.t(R.string.focus_schedule), L.t(R.string.focus_schedule_desc), accent = Neon.Cyan) {
         ToggleRow(L.t(R.string.focus_schedule_on), null, Prefs.KEY_FOCUS_SCHEDULE, Icons.Rounded.EventRepeat, Neon.Cyan) { changed() }

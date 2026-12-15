@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TikMod 4.13 strings -->
+<resources>
+    <string name="f4_master_off">Off: none of it works</string>
+    <string name="f4_master_off_sub">Schedule, bedtime, smart mode and the limit are off too. Turn it on to use them.</string>
+    <string name="f4_paused">On a break until %1$s</string>
+    <string name="f4_paused_sub">It comes back by itself after the break.</string>
+    <string name="f4_paused_short">Break until %1$s</string>
+    <string name="f4_armed">Waiting for its time</string>
+    <string name="f4_armed_sub">Turns on by itself: %1$s</string>
+    <string name="f4_off_all">Turn off everything</string>
+    <string name="f4_pause">Break</string>
+    <string name="f4_pause_15">15 min</string>
+    <string name="f4_pause_60">1 hour</string>
+    <string name="f4_pause_morning">Until morning</string>
+    <string name="f4_resume">Back now</string>
+    <string name="f4_toast_all_off">Stop the addiction is off, completely</string>
+    <string name="f4_toast_paused">On a break until %1$s</string>
+    <string name="cl4130_live">LIVE recordings: the real stream</string>
+    <string name="cl4130_live_desc">TikMod now records the broadcaster\'s own stream: the same picture you see in TikTok, in full quality and about 10 seconds sooner. No more filters or placeholders that weren\'t in the room.</string>
+    <string name="cl4130_green">No more green screen</string>
+    <string name="cl4130_green_desc">When a battle or a co-host starts or ends, the picture changes size. Recordings now handle it: no green or striped picture, and seeking works everywhere.</string>
+    <string name="cl4130_gifts">Gifts that move</string>
+    <string name="cl4130_gifts_desc">Gift banners slide in, combos pop, and big gifts get a full-screen moment in your recordings, even when TikTok didn\'t load their animation.</string>
+    <string name="cl4130_focus">Stop the addiction, fixed</string>
+    <string name="cl4130_focus_desc">One main switch that really turns everything off (schedule, bedtime and smart mode too), a break for 15 minutes, an hour or until morning, and it says why it\'s on.</string>
+    <string name="cl4130_motion">Animations everywhere</string>
+    <string name="cl4130_motion_desc">A launch intro, a dock that bounces, a burst of light when you turn a mode on, recording bars that move, and smoother pages, even when the phone\'s animations are sped up.</string>
+</resources>

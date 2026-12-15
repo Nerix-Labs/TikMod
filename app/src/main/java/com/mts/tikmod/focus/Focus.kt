@@ -24,8 +24,15 @@ object Focus {
 
     enum class Why { MANUAL, WINDOW, BEDTIME, WINDDOWN, SESSION, DYNAMIC }
 
-    /** [strength]: 0 = off … 1 = full. [until]: when the manual switch ends (0 = no end / not manual). */
-    data class State(val strength: Float, val why: Set<Why>, val bedtime: Boolean, val until: Long = 0L) {
+    /**
+     * [strength]: 0 = off … 1 = full. [until]: when the manual switch ends (0 = no end / not manual).
+     * [master]: the main switch. [paused]: on a break until then (0 = no break). [armed]: the automatic rules that are
+     * set up (they switch the mode on by themselves at their time), whether or not one is active right now.
+     */
+    data class State(
+        val strength: Float, val why: Set<Why>, val bedtime: Boolean, val until: Long = 0L,
+        val master: Boolean = true, val paused: Long = 0L, val armed: Set<Why> = emptySet()
+    ) {
         val active get() = strength > 0f
     }
 
@@ -42,8 +49,53 @@ object Focus {
         return until <= 0L || now < until
     }
 
-    /** On now, for [minutes] (0 = until turned off). */
+    /** The main switch: off means nothing of the mode works (no schedule, bedtime, smart mode, limit). */
+    fun masterOn(ctx: Context?): Boolean = Prefs.bool(ctx, Prefs.KEY_FOCUS_MASTER)
+
+    /**
+     * Main switch. Off also ends the manual switch and any break, so turning it on again starts clean. On with no
+     * rule set up switches the manual mode on (otherwise "on" would do nothing).
+     */
+    fun setMaster(ctx: Context, on: Boolean) {
+        Prefs.setString(ctx, Prefs.KEY_FOCUS_PAUSE_UNTIL, "0")
+        if (!on) {
+            Prefs.setBool(ctx, Prefs.KEY_FOCUS_ON, false)
+            Prefs.setString(ctx, Prefs.KEY_FOCUS_UNTIL, "0")
+        }
+        Prefs.setBool(ctx, Prefs.KEY_FOCUS_MASTER, on)
+        if (on && armed(ctx).isEmpty() && !manualOn(ctx)) { start(ctx, 0); return }
+        refreshTile(ctx)
+    }
+
+    fun pausedUntil(ctx: Context?): Long = Prefs.string(ctx, Prefs.KEY_FOCUS_PAUSE_UNTIL).toLongOrNull() ?: 0L
+
+    /** A break: everything off for [minutes] (-1 = until tomorrow morning, 06:00), then back by itself. */
+    fun pause(ctx: Context, minutes: Int) {
+        val until = if (minutes >= 0) System.currentTimeMillis() + minutes * 60_000L
+        else Calendar.getInstance().apply {
+            if (get(Calendar.HOUR_OF_DAY) >= 6) add(Calendar.DAY_OF_YEAR, 1)
+            set(Calendar.HOUR_OF_DAY, 6); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        Prefs.setString(ctx, Prefs.KEY_FOCUS_PAUSE_UNTIL, until.toString())
+        refreshTile(ctx)
+    }
+
+    fun resume(ctx: Context) { Prefs.setString(ctx, Prefs.KEY_FOCUS_PAUSE_UNTIL, "0"); refreshTile(ctx) }
+
+    /** The automatic rules that are set up, whether or not their time is now. */
+    fun armed(ctx: Context?): Set<Why> {
+        val out = HashSet<Why>()
+        if (Prefs.bool(ctx, Prefs.KEY_FOCUS_SCHEDULE)) out += Why.WINDOW
+        if (Prefs.bool(ctx, Prefs.KEY_BEDTIME_ON)) out += Why.BEDTIME
+        if ((Prefs.string(ctx, Prefs.KEY_SESSION_LIMIT).toIntOrNull() ?: 0) > 0) out += Why.SESSION
+        if (Prefs.bool(ctx, Prefs.KEY_FOCUS_DYNAMIC)) out += Why.DYNAMIC
+        return out
+    }
+
+    /** On now, for [minutes] (0 = until turned off). Also switches the main switch on and ends a break. */
     fun start(ctx: Context, minutes: Int) {
+        Prefs.setBool(ctx, Prefs.KEY_FOCUS_MASTER, true)
+        Prefs.setString(ctx, Prefs.KEY_FOCUS_PAUSE_UNTIL, "0")
         val now = System.currentTimeMillis()
         Prefs.setString(ctx, Prefs.KEY_FOCUS_UNTIL, if (minutes > 0) (now + minutes * 60_000L).toString() else "0")
         Prefs.setString(ctx, Prefs.KEY_FOCUS_STARTED, now.toString())
@@ -88,6 +140,10 @@ object Focus {
     // ---------------------------------------------------------------- state
 
     fun state(ctx: Context?, cal: Calendar = Calendar.getInstance()): State = runCatching {
+        // The main switch beats everything: off is off, whatever else is set up.
+        if (!masterOn(ctx)) return@runCatching OFF.copy(master = false, armed = armed(ctx))
+        val pause = pausedUntil(ctx)
+        if (pause > cal.timeInMillis) return@runCatching OFF.copy(paused = pause, armed = armed(ctx))
         val why = HashSet<Why>()
         var s = 0f
         var until = 0L
@@ -120,7 +176,7 @@ object Focus {
             val d = dynamicStrength(ctx, sessionMinutes(), cal)
             if (d > 0f) { why += Why.DYNAMIC; s = maxOf(s, d) }
         }
-        State(s, why, bedtime, if (why == setOf(Why.MANUAL)) until else 0L)
+        State(s, why, bedtime, if (why == setOf(Why.MANUAL)) until else 0L, armed = armed(ctx))
     }.getOrDefault(OFF)
 
     /**
@@ -227,7 +283,11 @@ object Focus {
 
     fun rules(ctx: Context?): Rules? {
         val st = state(ctx)
-        if (!st.active) { activeSince = 0L; return null }
+        if (!st.active) {
+            // Switched off (or a break): what it hid comes back in the next copy of the feed.
+            if (activeSince != 0L) synchronized(this) { memo.clear() }
+            activeSince = 0L; return null
+        }
         if (activeSince == 0L) activeSince = System.currentTimeMillis()
         val hide = Prefs.string(ctx, Prefs.KEY_FOCUS_HIDE).split(',').map { it.trim() }.filter { it.isNotEmpty() }.toMutableSet()
         if (st.bedtime) { hide += "viral"; hide += "short" }

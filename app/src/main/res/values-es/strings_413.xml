@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TikMod 4.13 strings -->
+<resources>
+    <string name="f4_master_off">Apagado: nada funciona</string>
+    <string name="f4_master_off_sub">El horario, la hora de dormir, el modo inteligente y el límite también están apagados. Enciéndelo para usarlos.</string>
+    <string name="f4_paused">En pausa hasta las %1$s</string>
+    <string name="f4_paused_sub">Vuelve solo al terminar la pausa.</string>
+    <string name="f4_paused_short">Pausa hasta las %1$s</string>
+    <string name="f4_armed">Esperando su hora</string>
+    <string name="f4_armed_sub">Se enciende solo: %1$s</string>
+    <string name="f4_off_all">Apagar todo</string>
+    <string name="f4_pause">Pausa</string>
+    <string name="f4_pause_15">15 min</string>
+    <string name="f4_pause_60">1 hora</string>
+    <string name="f4_pause_morning">Hasta mañana</string>
+    <string name="f4_resume">Volver ahora</string>
+    <string name="f4_toast_all_off">Frenar la adicción está apagado, por completo</string>
+    <string name="f4_toast_paused">En pausa hasta las %1$s</string>
+    <string name="cl4130_live">Grabaciones LIVE: el stream real</string>
+    <string name="cl4130_live_desc">TikMod ahora graba el stream propio del creador: la misma imagen que ves en TikTok, en calidad completa y unos 10 segundos antes. Se acabaron los filtros o imágenes de reemplazo que no estaban en el directo.</string>
+    <string name="cl4130_green">Adiós a la pantalla verde</string>
+    <string name="cl4130_green_desc">Cuando una batalla o un co-host empieza o termina, la imagen cambia de tamaño. Las grabaciones ya lo manejan: sin imagen verde ni rayada, y adelantar funciona en todas partes.</string>
+    <string name="cl4130_gifts">Regalos que se mueven</string>
+    <string name="cl4130_gifts_desc">Los banners de regalos entran deslizándose, los combos saltan y los regalos grandes tienen un momento a pantalla completa en tus grabaciones, aunque TikTok no haya cargado su animación.</string>
+    <string name="cl4130_focus">Frenar la adicción, arreglado</string>
+    <string name="cl4130_focus_desc">Un interruptor principal que de verdad apaga todo (también horario, hora de dormir y modo inteligente), una pausa de 15 minutos, una hora o hasta mañana, y te dice por qué está encendido.</string>
+    <string name="cl4130_motion">Animaciones por todas partes</string>
+    <string name="cl4130_motion_desc">Una intro al abrir, un dock que rebota, un destello al encender un modo, barras de grabación que se mueven y páginas más fluidas, aunque las animaciones del teléfono estén aceleradas.</string>
+</resources>

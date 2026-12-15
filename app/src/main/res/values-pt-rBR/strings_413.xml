@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TikMod 4.13 strings -->
+<resources>
+    <string name="f4_master_off">Desligado: nada funciona</string>
+    <string name="f4_master_off_sub">Agenda, hora de dormir, modo inteligente e limite também estão desligados. Ligue para usá-los.</string>
+    <string name="f4_paused">Em pausa até %1$s</string>
+    <string name="f4_paused_sub">Volta sozinho depois da pausa.</string>
+    <string name="f4_paused_short">Pausa até %1$s</string>
+    <string name="f4_armed">Esperando a hora</string>
+    <string name="f4_armed_sub">Liga sozinho: %1$s</string>
+    <string name="f4_off_all">Desligar tudo</string>
+    <string name="f4_pause">Pausa</string>
+    <string name="f4_pause_15">15 min</string>
+    <string name="f4_pause_60">1 hora</string>
+    <string name="f4_pause_morning">Até de manhã</string>
+    <string name="f4_resume">Voltar agora</string>
+    <string name="f4_toast_all_off">Parar o vício está desligado, por completo</string>
+    <string name="f4_toast_paused">Em pausa até %1$s</string>
+    <string name="cl4130_live">Gravações de LIVE: a transmissão real</string>
+    <string name="cl4130_live_desc">O TikMod agora grava a transmissão original do criador: a mesma imagem que você vê no TikTok, em qualidade total e uns 10 segundos antes. Chega de filtros ou imagens substitutas que não estavam na live.</string>
+    <string name="cl4130_green">Sem tela verde</string>
+    <string name="cl4130_green_desc">Quando uma batalha ou co-host começa ou termina, o tamanho da imagem muda. As gravações agora lidam com isso: sem imagem verde ou listrada, e avançar funciona em qualquer ponto.</string>
+    <string name="cl4130_gifts">Presentes que se mexem</string>
+    <string name="cl4130_gifts_desc">Os banners de presentes entram deslizando, os combos pulam e presentes grandes ganham um momento em tela cheia nas suas gravações, mesmo quando o TikTok não carregou a animação.</string>
+    <string name="cl4130_focus">Parar o vício, corrigido</string>
+    <string name="cl4130_focus_desc">Um interruptor principal que realmente desliga tudo (agenda, hora de dormir e modo inteligente também), uma pausa de 15 minutos, uma hora ou até de manhã, e ele diz por que está ligado.</string>
+    <string name="cl4130_motion">Animações por toda parte</string>
+    <string name="cl4130_motion_desc">Uma intro ao abrir, um dock que quica, um brilho ao ligar um modo, barras de gravação que se mexem e páginas mais suaves, mesmo com as animações do celular aceleradas.</string>
+</resources>

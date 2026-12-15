@@ -22,13 +22,28 @@ object LiveApi {
         val title: String,
         val viewers: Int,
         val avatar: String,
-        /** FLV pull URLs, best first (according to the requested quality). */
+        /**
+         * FLV pull URLs for recording, best first. The broadcaster's own stream first (what the TikTok app plays:
+         * H.265, full resolution, about 10 s ahead), then TikTok's H.264 copy. The copy is re-encoded on TikTok's
+         * servers, lags behind, and is not always the same picture (an effect or a placeholder can show in it
+         * while the room itself looks clean).
+         */
         val flvUrls: List<String>,
-        /** HLS pull URLs, same order: what TikMod's own player plays. */
-        val hlsUrls: List<String> = emptyList()
+        /** HLS pull URLs, H.264 only: what TikMod's own player plays. */
+        val hlsUrls: List<String> = emptyList(),
+        /** FLV pull URLs, H.264 only (TikMod's own player can't read H.265 in FLV). */
+        val playUrls: List<String> = flvUrls
     )
 
-    private val QUALITY_ORDER = listOf("origin", "uhd", "hd", "sd", "ld")
+    private val QUALITY_ORDER = listOf("origin", "uhd_60", "uhd", "hd_60", "hd", "sd", "ld")
+
+    /** Whether this phone can decode H.265 (every phone of the last years can; checked once). */
+    private val hevcOk: Boolean by lazy {
+        runCatching {
+            android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS).codecInfos
+                .any { !it.isEncoder && it.supportedTypes.any { t -> t.equals("video/hevc", true) } }
+        }.getOrDefault(false)
+    }
 
     /** Throws on network/HTTP errors; returns null if the user doesn't exist. */
     /** [cookie]: the user's own TikTok sign-in (with consent): then private accounts the user follows show their LIVE too. */
@@ -51,8 +66,11 @@ object LiveApi {
             val user = data.optJSONObject("user") ?: return null
             val room = data.optJSONObject("liveRoom")
             val live = user.optInt("status") == 2 || room?.optInt("status") == 2
-            val urls = if (live) streamUrls(room, preferredQuality) else emptyList()
-            val hls = if (live) streamUrls(room, preferredQuality, "hls") else emptyList()
+            val h264 = if (live) streamUrls(room?.optJSONObject("streamData"), preferredQuality) else emptyList()
+            // "ao" (audio only, captions) needs no picture: the H.264 list is enough there.
+            val source = if (live && hevcOk && preferredQuality != "ao") streamUrls(room?.optJSONObject("hevcStreamData"), preferredQuality) else emptyList()
+            val urls = (source + h264).distinct()
+            val hls = if (live) streamUrls(room?.optJSONObject("streamData"), preferredQuality, "hls") else emptyList()
             return Room(
                 handle = user.optString("uniqueId", clean),
                 nickname = user.optString("nickname", clean),
@@ -62,22 +80,25 @@ object LiveApi {
                 viewers = room?.optJSONObject("liveRoomStats")?.optInt("userCount") ?: 0,
                 avatar = user.optString("avatarThumb"),
                 flvUrls = urls,
-                hlsUrls = hls
+                hlsUrls = hls,
+                playUrls = h264
             )
         } finally {
             runCatching { conn.disconnect() }
         }
     }
 
-    private fun streamUrls(room: JSONObject?, preferred: String, kind: String = "flv"): List<String> {
-        val raw = room?.optJSONObject("streamData")?.optJSONObject("pull_data")?.optString("stream_data").orEmpty()
+    /** [stream]: the room's streamData (H.264) or hevcStreamData (H.265; its "ao" entry is H.264 audio). */
+    private fun streamUrls(stream: JSONObject?, preferred: String, kind: String = "flv"): List<String> {
+        val raw = stream?.optJSONObject("pull_data")?.optString("stream_data").orEmpty()
         if (raw.isBlank()) return emptyList()
         val qualities = runCatching { JSONObject(raw).optJSONObject("data") }.getOrNull() ?: return emptyList()
-        val start = QUALITY_ORDER.indexOf(preferred).coerceAtLeast(0)
-        // Preferred quality first, then lower ones, then anything higher as a last resort.
+        val start = QUALITY_ORDER.indexOf(preferred).let { if (it < 0) QUALITY_ORDER.indexOf(preferred.removeSuffix("_60")) else it }.coerceAtLeast(0)
+        // Preferred quality first, then the next higher ones up to the broadcaster's own stream ("origin"), and only
+        // then lower ones: a missing quality never quietly turns into a worse recording.
         // "ao" is the audio-only variant some streams have (captions): then the lightest video.
         val order = if (preferred == "ao") listOf("ao") + QUALITY_ORDER.reversed()
-        else QUALITY_ORDER.drop(start) + QUALITY_ORDER.take(start).reversed()
+        else listOf(QUALITY_ORDER[start]) + (start - 1 downTo 0).map { QUALITY_ORDER[it] } + QUALITY_ORDER.drop(start + 1)
         return order.mapNotNull { q -> qualities.optJSONObject(q)?.optJSONObject("main")?.optString(kind)?.takeIf { it.startsWith("http") } }
             .distinct()
     }

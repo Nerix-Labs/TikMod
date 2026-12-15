@@ -2,6 +2,27 @@
 
 All notable changes to TikMod. Versions follow [semantic versioning](https://semver.org).
 
+## 4.13.0 — 2026-12-15 (Beta)
+
+### Fixed
+- **LIVE recordings showed something else than TikTok** (a face-tracking cookie/avatar, a placeholder) for some
+  broadcasters: TikMod recorded TikTok's server-side H.264 copy, which can differ from what the app plays. It now
+  records the broadcaster's own stream (H.265, up to 1080×1920, about 10 s sooner) when the phone can decode it,
+  with the H.264 copy as fallback. A resumed recording stays in one codec.
+- **Green / striped picture in long recordings.** When a battle or co-host starts or ends, the stream changes
+  resolution (640↔720 wide); only the first keyframe after the change carried the new SPS/PPS, so a seek or a
+  decoder restart decoded with the wrong one. The MP4 remux now takes the largest configuration as the track's,
+  repeats the right parameter sets on every keyframe after a change, and leaves out frames of a second codec.
+- **Turning off Stop the addiction didn't stop it**: smart mode, bedtime and the schedule kept switching it on.
+  A main switch now turns every part off (migrated from your settings), with a break (15 min, 1 hour, until
+  morning), "turn everything off", and the reason it's on. What it hid comes back as soon as it's off.
+
+### Added
+- **Gifts that move** in LIVE recordings: banners slide in and fade out, combos pop, and big gifts without
+  TikTok's animation file get a full-screen moment drawn by TikMod.
+- **Animations**: launch intro, bouncing dock icons, a light burst when a mode turns on, moving recording bars,
+  stronger page entrances, and animations that keep playing when the system animation speed is lowered.
+
 ## 4.12.0 — 2026-12-13 (Beta)
 
 ### Added

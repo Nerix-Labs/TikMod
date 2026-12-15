@@ -1,0 +1,93 @@
+{
+  "en": {
+    "badge": {
+      "e": "🧪",
+      "id": ""
+    },
+    "title": "TikMod 4.13.0 — Beta",
+    "summary": "LIVE recordings you can trust, and a TikMod that moves.",
+    "bullets": [
+      {
+        "icon": {
+          "e": "🎥",
+          "id": ""
+        },
+        "text": "LIVE recordings: the real stream, same as in TikTok, full quality"
+      },
+      {
+        "icon": {
+          "e": "🩹",
+          "id": ""
+        },
+        "text": "No more green screen when a battle or co-host starts"
+      },
+      {
+        "icon": {
+          "e": "🎁",
+          "id": ""
+        },
+        "text": "Gifts that move: sliding banners, full-screen moment for big gifts"
+      },
+      {
+        "icon": {
+          "e": "🧘",
+          "id": ""
+        },
+        "text": "Stop the addiction: one switch really turns it all off, plus breaks"
+      },
+      {
+        "icon": {
+          "e": "✨",
+          "id": ""
+        },
+        "text": "Animations everywhere: intro, bouncing dock, live bars"
+      }
+    ]
+  },
+  "he": {
+    "badge": {
+      "e": "🧪",
+      "id": ""
+    },
+    "title": "TikMod 4.13.0 — בטא",
+    "summary": "הקלטות לייב שאפשר לסמוך עליהן, ו-TikMod שזז.",
+    "bullets": [
+      {
+        "icon": {
+          "e": "🎥",
+          "id": ""
+        },
+        "text": "הקלטות לייב: השידור האמיתי, כמו ב-TikTok, באיכות מלאה"
+      },
+      {
+        "icon": {
+          "e": "🩹",
+          "id": ""
+        },
+        "text": "בלי מסך ירוק כשמתחיל קרב או שידור משותף"
+      },
+      {
+        "icon": {
+          "e": "🎁",
+          "id": ""
+        },
+        "text": "מתנות שזזות: באנרים בהחלקה, רגע על כל המסך למתנות גדולות"
+      },
+      {
+        "icon": {
+          "e": "🧘",
+          "id": ""
+        },
+        "text": "עצירת התמכרות: מתג אחד שבאמת מכבה הכל, ועכשיו גם הפסקות"
+      },
+      {
+        "icon": {
+          "e": "✨",
+          "id": ""
+        },
+        "text": "אנימציות בכל מקום: פתיח, סרגל קופץ, פסי לייב"
+      }
+    ]
+  },
+  "footer": "Works on TikTok 48.1.4 · עובד על טיקטוק 48.1.4"
+}

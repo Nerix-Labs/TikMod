@@ -66,6 +66,7 @@ class TikModProvider : ContentProvider() {
 
             when (method) {
                 "get_prefs" -> {
+                    context?.let { c -> runCatching { Prefs.migrateFocusMaster(c) } }
                     Prefs.initDefaultsIfNeeded(ctx, doRefresh = false)
                     Prefs.snapshotBundle(prefs).apply {
                         putString(Prefs.EXTRA_IPC_TOKEN, Prefs.ipcToken(ctx))

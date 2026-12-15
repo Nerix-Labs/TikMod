@@ -53,7 +53,7 @@ object ChatBurner {
     class Line(val ms: Long, val nick: String, val text: String)
 
     /** A gift (a whole combo: [count] is its final count) shown as a banner from [ms]. [label] is e.g. "sent Rose". */
-    class Gift(val ms: Long, val nick: String, val label: String, val count: Int, val icon: Bitmap?, val anim: Anim? = null)
+    class Gift(val ms: Long, val nick: String, val label: String, val count: Int, val icon: Bitmap?, val anim: Anim? = null, val big: Boolean = false)
 
     /**
      * A gift's full-screen animation: a video with the colour picture and its transparency mask side by side.
@@ -67,6 +67,9 @@ object ChatBurner {
     private const val GIFT_MS = 5_000L       // a gift banner stays this long…
     private const val MAX_GIFTS = 2          // …at most this many at once
     private const val ANIM_LATE_MS = 12_000L // an animation that would start later than this (queue) is skipped
+    private const val ENTER_MS = 420L        // a banner slides in this fast…
+    private const val EXIT_MS = 380L         // …and fades out over this
+    private const val FX_MS = 2_600L         // TikMod's own celebration for a big gift without its animation file
 
     fun burn(input: File, lines: List<Line>, gifts: List<Gift>, output: File, onProgress: (Int) -> Unit = {}): Boolean =
         try {
@@ -147,6 +150,12 @@ object ChatBurner {
                 val animQueue = ArrayDeque(gifts.mapNotNull { g -> g.anim?.let { g.ms to it } })
                 var player: AnimPlayer? = null
                 var animsPlayed = 0
+                // Big gifts whose own animation file isn't known still get a full-screen moment: TikMod draws one.
+                val fx = Fx(w, h)
+                val fxQueue = ArrayDeque(gifts.filter { it.anim == null && it.big })
+                var fxGift: Gift? = null
+                var fxStart = 0L
+                var fxPlayed = 0
                 val mtx = FloatArray(16)
                 val info = MediaCodec.BufferInfo()
                 val eInfo = MediaCodec.BufferInfo()
@@ -228,7 +237,14 @@ object ChatBurner {
                             val p = player
                             val showAnim = p != null && runCatching { p.advance(nowMs) }.getOrDefault(false)
                             if (p != null && !showAnim) { XLog.log("ChatBurner: animation done: ${p.frames} frames, ${nowMs - p.startMs}ms ${p.why}"); p.release(); player = null; animsPlayed++ }
-                            gl.draw(mtx, overlay, nowMs, if (showAnim) p else null)
+                            // The celebration waits while a real animation plays, and never stacks.
+                            if (fxGift != null && nowMs - fxStart > FX_MS) { fxGift = null; fxPlayed++ }
+                            if (fxGift == null && !showAnim) {
+                                while (fxQueue.isNotEmpty() && nowMs - fxQueue.first().ms > ANIM_LATE_MS) fxQueue.removeFirst()
+                                if (fxQueue.isNotEmpty() && fxQueue.first().ms <= nowMs) { fxGift = fxQueue.removeFirst(); fxStart = nowMs }
+                            }
+                            val fxNow = fxGift?.let { g -> runCatching { fx.render(g, nowMs - fxStart, FX_MS) }.getOrDefault(false) } ?: false
+                            gl.draw(mtx, overlay, nowMs, if (showAnim) p else null, if (fxNow) fx else null)
                             EGLExt.eglPresentationTimeANDROID(dpy, surf, info.presentationTimeUs * 1000)
                             EGL14.eglSwapBuffers(dpy, surf)
                             drainEncoder(false)
@@ -247,6 +263,7 @@ object ChatBurner {
                 }
                 player?.release()
                 if (animsPlayed > 0) XLog.log("ChatBurner: played $animsPlayed gift animation(s)")
+                if (fxPlayed > 0) XLog.log("ChatBurner: drew $fxPlayed gift celebration(s)")
                 writeAudioUpTo(Long.MAX_VALUE)
                 if (!muxStarted) error("encoder produced no output")
                 mux.stop()
@@ -398,11 +415,15 @@ object ChatBurner {
         private val chatPos: FloatBuffer
         private val chatUv = floats(0f, 1f, 1f, 1f, 0f, 0f, 1f, 0f)
         private var chatUploaded = false
+        private val fxTex: Int
+        private var fxUploaded = false
 
         init {
-            val t = IntArray(3)
-            GLES20.glGenTextures(3, t, 0)
-            oesTex = t[0]; chatTex = t[1]; animTex = t[2]
+            val t = IntArray(4)
+            GLES20.glGenTextures(4, t, 0)
+            oesTex = t[0]; chatTex = t[1]; animTex = t[2]; fxTex = t[3]
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, fxTex)
+            texParams(GLES20.GL_TEXTURE_2D)
             GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, animTex)
             texParams(GLES11Ext.GL_TEXTURE_EXTERNAL_OES)
             GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, oesTex)
@@ -436,7 +457,7 @@ object ChatBurner {
             chatPos = floats(nx(x0), ny(y0), nx(x1), ny(y0), nx(x0), ny(y1), nx(x1), ny(y1))
         }
 
-        fun draw(texMatrix: FloatArray, overlay: Overlay, ms: Long, anim: AnimPlayer? = null) {
+        fun draw(texMatrix: FloatArray, overlay: Overlay, ms: Long, anim: AnimPlayer? = null, fx: Fx? = null) {
             GLES20.glViewport(0, 0, w, h)
             GLES20.glClearColor(0f, 0f, 0f, 1f)
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
@@ -448,6 +469,17 @@ object ChatBurner {
             drawQuad(videoProg, quad, quadUv)
 
             if (anim != null && anim.hasFrame) drawAnim(anim)
+            if (fx != null) {
+                GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, fxTex)
+                if (fxUploaded) GLUtils.texSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, fx.bitmap)
+                else { GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, fx.bitmap, 0); fxUploaded = true }
+                GLES20.glEnable(GLES20.GL_BLEND)
+                GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+                GLES20.glUseProgram(chatProg)
+                drawQuad(chatProg, quad, chatUv)
+                GLES20.glDisable(GLES20.GL_BLEND)
+            }
 
             val changed = overlay.update(ms)
             if (!overlay.empty) {
@@ -534,6 +566,81 @@ object ChatBurner {
     }
 
     /**
+     * TikMod's own full-screen moment for a big gift whose animation file TikTok never loaded: rays turning behind
+     * the gift's picture, which pops in, sparks flying out, and who sent it. Drawn at half the frame size, scaled up.
+     */
+    private class Fx(w: Int, h: Int) {
+        val bitmap: Bitmap = Bitmap.createBitmap((w / 2).coerceAtLeast(2), (h / 2).coerceAtLeast(2), Bitmap.Config.ARGB_8888)
+        private val c = Canvas(bitmap)
+        private val bw = bitmap.width.toFloat()
+        private val bh = bitmap.height.toFloat()
+        private val ray = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val spark = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val img = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        private val title = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE; textSize = minOf(bw, bh) / 13f; typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER
+            setShadowLayer(textSize * 0.2f, 0f, 0f, 0xCC000000.toInt())
+        }
+        private val count = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFFFE14D.toInt(); textSize = minOf(bw, bh) / 7f; textAlign = Paint.Align.CENTER
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD_ITALIC)
+            setShadowLayer(textSize * 0.15f, 0f, textSize * 0.05f, 0xCC000000.toInt())
+        }
+
+        /** Draws moment [t] of [total] ms. Returns false when there is nothing to show. */
+        fun render(g: Gift, t: Long, total: Long): Boolean {
+            if (t < 0 || t > total) return false
+            bitmap.eraseColor(Color.TRANSPARENT)
+            val p = t.toFloat() / total
+            val fadeIn = (t / 250f).coerceIn(0f, 1f)
+            val fadeOut = ((total - t) / 450f).coerceIn(0f, 1f)
+            val a = fadeIn * fadeOut
+            val cx = bw / 2f
+            val cy = bh * 0.40f
+            val r = minOf(bw, bh) * 0.42f
+            // Rays
+            ray.shader = android.graphics.RadialGradient(cx, cy, r * 1.4f, intArrayOf(0x88FFE14D.toInt(), 0x44FF2D72, 0x00000000), floatArrayOf(0f, 0.45f, 1f), android.graphics.Shader.TileMode.CLAMP)
+            ray.alpha = (255 * a).toInt()
+            c.save(); c.rotate(p * 120f, cx, cy)
+            val path = android.graphics.Path()
+            for (i in 0 until 12) {
+                val a0 = Math.toRadians(i * 30.0); val a1 = Math.toRadians(i * 30.0 + 11)
+                path.moveTo(cx, cy)
+                path.lineTo(cx + (r * 1.6f * kotlin.math.cos(a0)).toFloat(), cy + (r * 1.6f * kotlin.math.sin(a0)).toFloat())
+                path.lineTo(cx + (r * 1.6f * kotlin.math.cos(a1)).toFloat(), cy + (r * 1.6f * kotlin.math.sin(a1)).toFloat())
+                path.close()
+            }
+            c.drawPath(path, ray); c.restore()
+            // Sparks
+            val rnd = java.util.Random(g.ms xor g.nick.hashCode().toLong())
+            for (i in 0 until 26) {
+                val ang = rnd.nextFloat() * 6.2832f
+                val speed = 0.5f + rnd.nextFloat() * 0.8f
+                val d = r * 1.5f * speed * (1f - (1f - p) * (1f - p))
+                val sx = cx + kotlin.math.cos(ang) * d; val sy = cy + kotlin.math.sin(ang) * d
+                spark.color = if (i % 3 == 0) 0xFFFFE14D.toInt() else if (i % 3 == 1) 0xFFFF2D72.toInt() else 0xFF22D3EE.toInt()
+                spark.alpha = (255 * a * (1f - p * 0.7f)).toInt().coerceIn(0, 255)
+                c.drawCircle(sx, sy, minOf(bw, bh) * (0.006f + 0.008f * rnd.nextFloat()), spark)
+            }
+            // The gift's picture pops in (spring-like overshoot) and breathes.
+            val pop = (t / 520f).coerceIn(0f, 1f)
+            val springy = 1f + 0.25f * kotlin.math.sin(pop * Math.PI.toFloat()) * (1f - pop)
+            val breathe = 1f + 0.03f * kotlin.math.sin(t / 180f)
+            val size = r * 0.95f * pop * springy * breathe
+            val icon = g.icon
+            img.alpha = (255 * a).toInt()
+            if (icon != null) c.drawBitmap(icon, null, RectF(cx - size / 2, cy - size / 2, cx + size / 2, cy + size / 2), img)
+            else { val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = size * 0.8f; textAlign = Paint.Align.CENTER; alpha = (255 * a).toInt() }; c.drawText("🎁", cx, cy + size * 0.3f, tp) }
+            // Who sent it, and ×count.
+            title.alpha = (255 * a).toInt()
+            val line = TextUtils.ellipsize("${g.nick.ifBlank { "—" }} · ${g.label}", title, bw * 0.9f, TextUtils.TruncateAt.END).toString()
+            c.drawText(line, cx, cy + r * 0.85f, title)
+            if (g.count > 1) { count.alpha = (255 * a).toInt(); c.drawText("×${g.count}", cx, cy + r * 0.85f + count.textSize * 1.1f, count) }
+            return true
+        }
+    }
+
+    /**
      * The chat layer, redrawn only when what is visible changes: gift banners on top (newest lowest), the
      * comments under them (newest at the bottom), like TikTok.
      */
@@ -578,6 +685,7 @@ object ChatBurner {
         private val giftPill = Paint(Paint.ANTI_ALIAS_FLAG)
         private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         private var shown = longArrayOf(-2, -2, -2, -2)
+        private var wasMoving = false
 
         /** Returns true when the bitmap was redrawn for time [ms]. */
         fun update(ms: Long): Boolean {
@@ -587,12 +695,15 @@ object ChatBurner {
             val gTo = upperBound(gifts.size) { gifts[it].ms <= ms }
             var gFrom = gTo
             while (gFrom > 0 && gTo - gFrom < MAX_GIFTS && ms - gifts[gFrom - 1].ms < GIFT_MS) gFrom--
+            // While a banner slides in or fades out the layer is redrawn every frame; otherwise only when it changes.
+            val moving = (gFrom until gTo).any { val age = ms - gifts[it].ms; age < ENTER_MS + 250 || age > GIFT_MS - EXIT_MS }
             val key = longArrayOf(cFrom.toLong(), cTo.toLong(), gFrom.toLong(), gTo.toLong())
-            if (key.contentEquals(shown)) return false
+            if (!moving && !wasMoving && key.contentEquals(shown)) return false
+            wasMoving = moving
             shown = key
             bitmap.eraseColor(Color.TRANSPARENT)
             empty = cFrom == cTo && gFrom == gTo
-            if (!empty) drawGifts(gFrom, gTo, drawChat(cFrom, cTo))
+            if (!empty) drawGifts(gFrom, gTo, drawChat(cFrom, cTo), ms)
             return true
         }
 
@@ -638,7 +749,7 @@ object ChatBurner {
         }
 
         /** TikTok-style gift banners: name / "sent X" on a pink pill, the gift's picture, then ×count. */
-        private fun drawGifts(from: Int, to: Int, above: Float) {
+        private fun drawGifts(from: Int, to: Int, above: Float, ms: Long) {
             val bh = textSize * 2.55f
             val icon = bh * 0.86f
             var y = above  // right above the comments, like TikTok
@@ -654,6 +765,16 @@ object ChatBurner {
                 val textW = maxOf(nickPaint.measureText(nick), subPaint.measureText(label))
                 val width = min(padX + textW + padX * 0.7f + icon + (if (count.isEmpty()) 0f else padX * 0.5f + countW) + padX,
                     bitmap.width.toFloat())
+                // Slides in from the left with a little overshoot, the count pops, and it fades out at the end.
+                val age = ms - g.ms
+                val enter = (age.toFloat() / ENTER_MS).coerceIn(0f, 1f)
+                val slide = 1f - (1f - enter) * (1f - enter) * (1f - enter) // ease-out cubic
+                val over = if (enter < 1f) 0f else kotlin.math.sin(((age - ENTER_MS).coerceIn(0, 250) / 250f) * Math.PI.toFloat()) * 0.04f
+                val fade = ((GIFT_MS - age).toFloat() / EXIT_MS).coerceIn(0f, 1f)
+                canvas.save()
+                canvas.translate(-(1f - slide) * (width + padX), 0f)
+                canvas.scale(1f + over, 1f + over, 0f, top + bh / 2)
+                val layer = canvas.saveLayerAlpha(0f, top, width, top + bh, (255 * fade * (0.35f + 0.65f * slide)).toInt().coerceIn(0, 255))
                 giftPill.shader = android.graphics.LinearGradient(0f, 0f, width, 0f,
                     0xE6FF2D72.toInt(), 0x8C7B2CFF.toInt(), android.graphics.Shader.TileMode.CLAMP)
                 canvas.drawRoundRect(RectF(0f, top, width, top + bh), bh / 2, bh / 2, giftPill)
@@ -667,7 +788,16 @@ object ChatBurner {
                     val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { this.textSize = icon * 0.78f }
                     canvas.drawText("🎁", ix, iconRect.bottom - icon * 0.16f, p)
                 }
-                if (count.isNotEmpty()) canvas.drawText(count, ix + icon + padX * 0.5f, top + bh * 0.68f, countPaint)
+                if (count.isNotEmpty()) {
+                    val pop = (age - ENTER_MS / 2).coerceIn(0, 360) / 360f
+                    val sc = 1f + 0.7f * kotlin.math.sin(pop * Math.PI.toFloat()) * (1f - pop)
+                    val cx = ix + icon + padX * 0.5f
+                    canvas.save(); canvas.scale(sc, sc, cx, top + bh * 0.5f)
+                    canvas.drawText(count, cx, top + bh * 0.68f, countPaint)
+                    canvas.restore()
+                }
+                canvas.restoreToCount(layer)
+                canvas.restore()
                 y = top - gap
             }
         }

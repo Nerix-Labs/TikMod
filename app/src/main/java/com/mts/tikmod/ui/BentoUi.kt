@@ -267,7 +267,7 @@ fun BentoGrid(go: (String) -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
             BentoTile(Neon.Lime, Modifier.weight(1f), onClick = { go("feed") }) {
                 TileIcon(Icons.Rounded.AutoGraph, Neon.Lime)
-                Box(Modifier.align(Alignment.TopEnd)) { TileSwitch(Prefs.KEY_FOCUS_DYNAMIC, Neon.Lime) }
+                Box(Modifier.align(Alignment.TopEnd)) { TileSwitch(Prefs.KEY_FOCUS_DYNAMIC, Neon.Lime) { if (it) Prefs.setBool(ctx, Prefs.KEY_FOCUS_MASTER, true) } }
                 TileText(L.t(R.string.focus_dyn_on), "", L.t(R.string.focus_title), Neon.Lime, Modifier.align(Alignment.BottomStart))
             }
             BentoTile(Neon.Violet, Modifier.weight(1f), onClick = { go("chat") }) {

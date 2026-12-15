@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TikMod 4.13 strings -->
+<resources>
+    <string name="f4_master_off">Désactivé : rien ne fonctionne</string>
+    <string name="f4_master_off_sub">Le planning, l’heure du coucher, le mode intelligent et la limite sont aussi désactivés. Activez-le pour les utiliser.</string>
+    <string name="f4_paused">En pause jusqu’à %1$s</string>
+    <string name="f4_paused_sub">Reprend tout seul après la pause.</string>
+    <string name="f4_paused_short">Pause jusqu’à %1$s</string>
+    <string name="f4_armed">Attend son heure</string>
+    <string name="f4_armed_sub">S’active tout seul : %1$s</string>
+    <string name="f4_off_all">Tout désactiver</string>
+    <string name="f4_pause">Pause</string>
+    <string name="f4_pause_15">15 min</string>
+    <string name="f4_pause_60">1 heure</string>
+    <string name="f4_pause_morning">Jusqu’au matin</string>
+    <string name="f4_resume">Reprendre</string>
+    <string name="f4_toast_all_off">Stop à l’addiction est désactivé, complètement</string>
+    <string name="f4_toast_paused">En pause jusqu’à %1$s</string>
+    <string name="cl4130_live">Enregistrements LIVE : le vrai flux</string>
+    <string name="cl4130_live_desc">TikMod enregistre maintenant le flux d’origine du créateur : la même image que dans TikTok, en pleine qualité et environ 10 secondes plus tôt. Fini les filtres ou images de remplacement qui n’étaient pas dans le live.</string>
+    <string name="cl4130_green">Fini l’écran vert</string>
+    <string name="cl4130_green_desc">Quand une battle ou un co-host commence ou se termine, la taille de l’image change. Les enregistrements le gèrent désormais : plus d’image verte ou rayée, et l’avance rapide marche partout.</string>
+    <string name="cl4130_gifts">Des cadeaux qui bougent</string>
+    <string name="cl4130_gifts_desc">Les bannières de cadeaux glissent, les combos rebondissent et les gros cadeaux ont leur moment plein écran dans vos enregistrements, même quand TikTok n’a pas chargé leur animation.</string>
+    <string name="cl4130_focus">Stop à l’addiction, corrigé</string>
+    <string name="cl4130_focus_desc">Un interrupteur principal qui coupe vraiment tout (planning, heure du coucher et mode intelligent aussi), une pause de 15 minutes, une heure ou jusqu’au matin, et il dit pourquoi il est actif.</string>
+    <string name="cl4130_motion">Des animations partout</string>
+    <string name="cl4130_motion_desc">Une intro au lancement, un dock qui rebondit, un éclair quand vous activez un mode, des barres d’enregistrement qui bougent et des pages plus fluides, même quand les animations du téléphone sont accélérées.</string>
+</resources>

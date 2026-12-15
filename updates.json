@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "4.13.0",
+      "date": "2026-12-15",
+      "apk": "https://github.com/Nerix-Labs/TikMod/releases/download/v4.13.0/TikMod-4.13.0.apk",
+      "notes": "- Beta: please report problems from About > Report a bug\n- LIVE recordings: the broadcaster's own stream, the same picture you see in TikTok (no filters or placeholders that weren't in the room), full quality and ~10 s sooner\n- No more green or striped picture when a battle or co-host starts or ends; seeking works everywhere\n- Gifts that move in recordings: banners slide in, combos pop, big gifts get a full-screen moment\n- Stop the addiction, fixed: one main switch that really turns everything off, a break (15 min, 1 hour, until morning), and it says why it's on\n- Animations everywhere: launch intro, bouncing dock, mode bursts, live recording bars\n- Works on TikTok 48.1.4",
+      "size": 32416386,
+      "sha256": "96932de17cd9fde29d7353435bf7fd81f42ce32223b4eeb4638c3f8897b376f2",
+      "beta": true
+    },
+    {
       "version": "4.12.0",
       "date": "2026-12-13",
       "apk": "https://github.com/Nerix-Labs/TikMod/releases/download/v4.12.0/TikMod-4.12.0.apk",
