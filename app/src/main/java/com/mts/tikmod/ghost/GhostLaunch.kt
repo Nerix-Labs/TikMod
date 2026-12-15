@@ -26,7 +26,11 @@ object GhostLaunch {
             .putExtra(Prefs.EXTRA_IPC_TOKEN, token)
         main.post {
             runCatching {
-                ctx.startActivity(intent)
+                // From TikTok's own screen: the player opens on the same display, with a soft cross-fade.
+                val from = MediaContext.liveActivity?.get()?.takeIf { !it.isFinishing } ?: com.mts.tikmod.utils.DlOverlay.topActivity()
+                if (from != null) from.startActivity(intent,
+                    android.app.ActivityOptions.makeCustomAnimation(from, android.R.anim.fade_in, android.R.anim.fade_out).toBundle())
+                else ctx.startActivity(intent)
                 // TikTok's own LIVE screen can't play a room it didn't enter: close it behind TikMod's player.
                 main.postDelayed({ runCatching { MediaContext.liveActivity?.get()?.finish() } }, 400)
             }.onFailure { XLog.log("Ghost: couldn't open the player: ${it.message}") }

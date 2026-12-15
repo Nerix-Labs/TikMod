@@ -38,6 +38,7 @@ object MediaContext {
     @Volatile var shareModeOverride: String? = null
 
     fun onAwemeSharePackage(pkg: Any) {
+        shareIsProfile = false
         if (sharePackageRef?.get() !== pkg) shareModeOverride = null
         sharePackageRef = WeakReference(pkg)
         shareTime = System.currentTimeMillis()
@@ -45,7 +46,50 @@ object MediaContext {
         XLog.log("MediaContext: share target -> ${runCatching { Reflect.string(currentAweme(), "getAid", "aid") }.getOrNull()}")
     }
 
+    /** The profile someone is sharing (their page's share / "…" sheet): its picture can be saved from there. */
+    data class Profile(val handle: String, val nickname: String, val avatars: List<String>)
+    @Volatile var shareIsProfile = false
+        private set
+    @Volatile private var profile: Profile? = null
+    /** The last profile whose page was open: the enlarged picture screen belongs to it. */
+    @Volatile var lastProfile: Profile? = null
+
+    fun profileOf(user: Any?): Profile? {
+        user ?: return null
+        val handle = Reflect.string(user, "getUniqueId", "uniqueId").orEmpty()
+        val nick = Reflect.string(user, "getNickname", "nickname").orEmpty()
+        val avatars = listOf(
+            "getAvatarLarger" to "avatarLarger", "getAvatar300" to "avatar300",
+            "getAvatar168" to "avatar168", "getAvatarMedium" to "avatarMedium", "getAvatarThumb" to "avatarThumb"
+        ).flatMap { (g, f) -> runCatching { Reflect.urls(Reflect.get(user, g, f)) }.getOrDefault(emptyList()) }.distinct()
+        if (handle.isBlank() && avatars.isEmpty()) return null
+        return Profile(handle, nick, avatars)
+    }
+
+    fun onUserSharePackage(pkg: Any) {
+        sharePackageRef = WeakReference(pkg)
+        shareTime = System.currentTimeMillis()
+        shareIsLive = false
+        shareIsProfile = true
+        profile = null
+    }
+
+    /** The profile of the share sheet that's open, when it's a profile's (its user is filled in after the package is built). */
+    fun currentProfile(): Profile? {
+        if (!shareIsProfile || !hasRecentShare()) return null
+        profile?.let { return it }
+        val pkg = sharePackageRef?.get() ?: return null
+        val user = Reflect.field(pkg, "user") ?: runCatching {
+            pkg.javaClass.declaredFields.firstOrNull { it.type.name.endsWith(".User") }?.apply { isAccessible = true }?.get(pkg)
+        }.getOrNull()
+        return profileOf(user)?.also {
+            profile = it; lastProfile = it
+            XLog.log("MediaContext: profile share -> @${it.handle} (${it.avatars.size} pictures)")
+        }
+    }
+
     fun onLiveSharePackage(pkg: Any) {
+        shareIsProfile = false
         sharePackageRef = WeakReference(pkg)
         shareTime = System.currentTimeMillis()
         shareIsLive = true
@@ -64,7 +108,7 @@ object MediaContext {
 
     /** The `Aweme` object the user opened the share sheet for. */
     fun currentAweme(): Any? {
-        if (System.currentTimeMillis() - shareTime > SHARE_TTL_MS || shareIsLive) return null
+        if (System.currentTimeMillis() - shareTime > SHARE_TTL_MS || shareIsLive || shareIsProfile) return null
         val pkg = sharePackageRef?.get() ?: return null
         return Reflect.field(pkg, "aweme") ?: Reflect.call(pkg, "LJJI")
     }

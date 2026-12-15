@@ -90,7 +90,17 @@ object FlvRemuxer {
      * across reconnects ([startSegment]). Decoder-config tags are written once, right before media.
      */
     /** What [prepareForAppend] found in an interrupted recording. */
-    class Existing(val durationMs: Long, val bytes: Long, val hasAudio: Boolean, val hasVideo: Boolean)
+    class Existing(val durationMs: Long, val bytes: Long, val hasAudio: Boolean, val hasVideo: Boolean, val codec: Codec? = null)
+
+    /** The video codec of a config tag (sequence header), null for anything else. */
+    internal fun configCodec(tag: Tag): Codec? =
+        if (tag.isVideo && tag.isConfig) videoConfigPayload(tag.body).first else null
+
+    /**
+     * A video tag in a codec this remuxer can't put in an MP4 (TikTok's "origin" stream is sometimes AV1,
+     * legacy id 13 / FourCC av01): recording it would keep only the sound.
+     */
+    internal fun unsupportedVideo(tag: Tag): Boolean = tag.isVideo && tag.body.size >= 5 && frameCodec(tag.body) == null
 
     /**
      * Makes an interrupted clean FLV safe to continue: drops a half-written tag at the end and reports how
@@ -105,10 +115,15 @@ object FlvRemuxer {
             val flags = head[4].toInt()
             var pos = 13L
             var lastTs = 0L
+            var codec: Codec? = null
             val h = ByteArray(11)
             while (pos + 11 <= len) {
                 raf.seek(pos); raf.readFully(h)
                 val size = ((h[1].toInt() and 0xFF) shl 16) or ((h[2].toInt() and 0xFF) shl 8) or (h[3].toInt() and 0xFF)
+                if (codec == null && h[0].toInt() == 9 && size in 6..65536 && pos + 11 + size <= len) {
+                    val body = ByteArray(size); raf.readFully(body)
+                    configCodec(Tag(9, 0, body))?.let { codec = it }
+                }
                 val ts = (((h[7].toInt() and 0xFF).toLong() shl 24) or ((h[4].toInt() and 0xFF).toLong() shl 16) or
                     ((h[5].toInt() and 0xFF).toLong() shl 8) or (h[6].toInt() and 0xFF).toLong())
                 val end = pos + 11 + size + 4
@@ -118,7 +133,7 @@ object FlvRemuxer {
             }
             if (pos < len) raf.setLength(pos)
             if (lastTs < 500) return null
-            Existing(lastTs, pos, (flags and 0x04) != 0, (flags and 0x01) != 0)
+            Existing(lastTs, pos, (flags and 0x04) != 0, (flags and 0x01) != 0, codec)
         }
     }.getOrNull()
 
@@ -142,6 +157,8 @@ object FlvRemuxer {
         private var lastAudioCfg: ByteArray? = null
         /** How many times the stream's video configuration changed (resolution / encoder restart). */
         var configChanges = 0; private set
+        /** The video codec this recording is in (from its first video config; kept when resuming). */
+        var videoCodec: Codec? = resume?.codec; private set
 
         init {
             if (!resumed) {
@@ -172,6 +189,7 @@ object FlvRemuxer {
                 val last = if (tag.isVideo) lastVideoCfg else lastAudioCfg
                 if (last != null && last.contentEquals(tag.body)) return
                 if (tag.isVideo) {
+                    if (videoCodec == null) videoCodec = configCodec(tag)
                     if (last != null) { configChanges++; waitingKey = true }
                     lastVideoCfg = tag.body; wroteVideoCfg = true
                 } else {
@@ -224,7 +242,7 @@ object FlvRemuxer {
 
     data class Result(val file: File, val mime: String, val durationMs: Long, val hasVideo: Boolean)
 
-    internal enum class Codec(val sampleEntry: String, val configBox: String) {
+    enum class Codec(val sampleEntry: String, val configBox: String) {
         AVC("avc1", "avcC"), HEVC("hvc1", "hvcC")
     }
 
@@ -250,26 +268,45 @@ object FlvRemuxer {
      * H.264 (id 7 / 'avc1'), H.265 (id 12 / 'hvc1'), AAC. Audio-only streams become M4A.
      */
     fun toMp4(input: File, outDir: File): Result {
-        // ---- pass 1: decoder configs + dimensions
-        var codec: Codec? = null
-        var videoConfig: ByteArray? = null
+        // ---- pass 1: the whole file. LIVE streams change their video configuration on the way (a co-host or a
+        // battle starts / ends: 720x1280 <-> 640x1280, an encoder restart, a reconnect that landed on another
+        // stream). The track is declared with the largest picture of the codec most of the video is in; frames of
+        // another codec (can't be in the same track) are left out.
+        val configs = ArrayList<Pair<Codec, ByteArray>>()
+        val framesByCodec = HashMap<Codec, Int>()
         var asc: ByteArray? = null
-        var width = 0
-        var height = 0
+        var scriptW = 0
+        var scriptH = 0
         input.inputStream().use { ins ->
             val r = Reader(ins); r.readHeader()
+            var current: Codec? = null
             while (true) {
                 val t = r.next() ?: break
-                if (t.isScript && width == 0) { width = amfNumber(t.body, "width"); height = amfNumber(t.body, "height") }
-                if (t.isConfig && t.isVideo && videoConfig == null) {
+                if (t.isScript && scriptW == 0) { scriptW = amfNumber(t.body, "width"); scriptH = amfNumber(t.body, "height") }
+                if (t.isConfig && t.isVideo) {
                     val (c, payload) = videoConfigPayload(t.body)
-                    if (c != null && payload.size > 6) { codec = c; videoConfig = payload }
+                    if (c != null && payload.size > 6) {
+                        current = c
+                        if (configs.none { it.first == c && it.second.contentEquals(payload) }) configs += c to payload
+                    }
+                } else if (t.isVideo && !t.isConfig) {
+                    (frameCodec(t.body) ?: current)?.let { framesByCodec[it] = (framesByCodec[it] ?: 0) + 1 }
                 }
                 if (t.isConfig && t.isAudio && asc == null && t.body.size > 3) asc = t.body.copyOfRange(2, t.body.size)
-                if (videoConfig != null && asc != null && width > 0) break
             }
         }
-        if (videoConfig == null && asc == null) throw IllegalStateException("no decodable tracks")
+        if (configs.isEmpty() && asc == null) throw IllegalStateException("no decodable tracks")
+        val codec: Codec? = configs.map { it.first }.distinct().maxByOrNull { framesByCodec[it] ?: 0 }
+        val ofCodec = configs.filter { it.first == codec }
+        val sized = ofCodec.map { it to pictureSize(it.first, it.second) }
+        val primary = sized.maxByOrNull { (_, wh) -> (wh?.first ?: 0).toLong() * (wh?.second ?: 0) }
+        val videoConfig: ByteArray? = primary?.first?.second
+        var width = primary?.second?.first ?: scriptW
+        var height = primary?.second?.second ?: scriptH
+        if (ofCodec.size > 1 || framesByCodec.size > 1) {
+            XLog.log("FlvRemuxer: ${configs.size} video configs ${sized.map { (c, wh) -> "${c.first}:${wh?.first}x${wh?.second}" }}, " +
+                "frames $framesByCodec; track $codec ${width}x$height")
+        }
         if (videoConfig != null && (width <= 0 || height <= 0)) { width = 720; height = 1280 }
 
         val hasVideo = videoConfig != null
@@ -292,9 +329,14 @@ object FlvRemuxer {
             var pos = raf.filePointer
 
             // ---- pass 2: samples
-            var currentConfig: ByteArray? = videoConfig
-            var inband: ByteArray? = null
-            var configSwitches = 0
+            // The configuration the frames are coded with right now. Whenever it isn't the declared one, every key
+            // frame carries its parameter sets (SPS/PPS, VPS for H.265) in front: a player that starts or seeks there
+            // switches to them, instead of decoding the new picture with the old ones (green / striped picture).
+            var active: ByteArray? = null
+            var activeCodec: Codec? = null
+            var switched = false
+            var waitKey = false
+            var dropped = 0
             input.inputStream().use { ins ->
                 val r = Reader(ins); r.readHeader()
                 while (true) {
@@ -303,26 +345,27 @@ object FlvRemuxer {
                     if (t.isConfig) {
                         if (t.isVideo && hasVideo) {
                             val (c, payload) = videoConfigPayload(t.body)
-                            if (c == codec && payload.size > 6 && !payload.contentEquals(currentConfig)) {
-                                currentConfig = payload
-                                inband = paramSetNals(codec!!, payload)
-                                configSwitches++
+                            if (c != null && payload.size > 6) {
+                                if (c != activeCodec) waitKey = true // back from another codec: start on a key frame
+                                if (active != null && !payload.contentEquals(active)) switched = true
+                                active = payload; activeCodec = c
                             }
                         }
                         continue
                     }
                     if (t.isVideo && hasVideo) {
+                        val fc = frameCodec(t.body) ?: activeCodec
+                        if (fc != codec) { dropped++; waitKey = true; continue }
+                        if (waitKey) { if (!t.isKeyFrame) { dropped++; continue }; waitKey = false }
                         val frame = videoFrame(t.body) ?: continue
                         val (start, cts) = frame
                         var len = t.body.size - start
                         if (len <= 0) continue
-                        // After a config change, the new parameter sets (SPS/PPS, VPS for H.265) ride in front of the
-                        // next key frame: decoders switch to them there, instead of decoding new frames with old ones.
-                        val prefix = inband
-                        if (prefix != null && t.isKeyFrame) {
-                            buffered.write(prefix)
-                            len += prefix.size
-                            inband = null
+                        val cfg = active
+                        if (t.isKeyFrame && cfg != null && (switched || !cfg.contentEquals(videoConfig))) {
+                            val prefix = paramSetNals(codec!!, cfg)
+                            if (prefix != null) { buffered.write(prefix); len += prefix.size }
+                            switched = false
                         }
                         buffered.write(t.body, start, t.body.size - start)
                         video.offsets.add(pos); video.sizes.add(len)
@@ -337,6 +380,7 @@ object FlvRemuxer {
                     }
                 }
             }
+            if (dropped > 0) XLog.log("FlvRemuxer: left out $dropped video frames (other codec / before a key frame)")
             buffered.flush()
             raf.seek(pos)
 
@@ -569,6 +613,102 @@ object FlvRemuxer {
         }
         out.toByteArray().takeIf { it.isNotEmpty() }
     }.getOrNull()
+
+    /** The codec a coded frame says it is in (legacy codec id or Enhanced-RTMP FourCC), null if it doesn't say. */
+    private fun frameCodec(body: ByteArray): Codec? {
+        if (body.isEmpty()) return null
+        val b0 = body.u8(0)
+        return if (b0 and 0x80 != 0) { if (body.size >= 5) codecOf(String(body, 1, 4, Charsets.ISO_8859_1)) else null }
+        else codecOf(b0 and 0x0f)
+    }
+
+    /** Picture size from the SPS in a decoder configuration record, null if it can't be read. */
+    internal fun pictureSize(codec: Codec, cfg: ByteArray): Pair<Int, Int>? = runCatching {
+        fun u16(i: Int) = (cfg.u8(i) shl 8) or cfg.u8(i + 1)
+        var sps: ByteArray? = null
+        if (codec == Codec.AVC) {
+            if ((cfg.u8(5) and 0x1f) > 0) { val n = u16(6); sps = cfg.copyOfRange(8, 8 + n) }
+        } else {
+            var i = 22
+            val arrays = cfg.u8(i); i++
+            repeat(arrays) {
+                val type = cfg.u8(i) and 0x3f; i++
+                val count = u16(i); i += 2
+                repeat(count) { val n = u16(i); if (type == 33 && sps == null) sps = cfg.copyOfRange(i + 2, i + 2 + n); i += 2 + n }
+            }
+        }
+        val raw = sps ?: return@runCatching null
+        if (codec == Codec.AVC) avcSize(unescape(raw)) else hevcSize(unescape(raw))
+    }.getOrNull()?.takeIf { it.first in 16..8192 && it.second in 16..8192 }
+
+    private fun unescape(b: ByteArray): ByteArray {
+        val o = ByteArrayOutputStream(b.size)
+        var zeros = 0
+        for (x in b) {
+            val v = x.toInt() and 0xff
+            if (zeros >= 2 && v == 3) { zeros = 0; continue }
+            o.write(v); zeros = if (v == 0) zeros + 1 else 0
+        }
+        return o.toByteArray()
+    }
+
+    private class Bits(val b: ByteArray, var p: Int) {
+        fun u(n: Int): Int { var v = 0; repeat(n) { v = (v shl 1) or ((b[p ushr 3].toInt() ushr (7 - (p and 7))) and 1); p++ }; return v }
+        fun ue(): Int { var z = 0; while (u(1) == 0) { z++; if (z > 31) error("bad ue") }; return (1 shl z) - 1 + u(z) }
+        fun se(): Int { val v = ue(); return if (v and 1 != 0) (v + 1) / 2 else -(v / 2) }
+    }
+
+    private fun avcSize(s: ByteArray): Pair<Int, Int> {
+        val r = Bits(s, 8)
+        val profile = r.u(8); r.u(8); r.u(8); r.ue()
+        var chroma = 1
+        if (profile in intArrayOf(100, 110, 122, 244, 44, 83, 86, 118, 128, 138, 139, 134, 135)) {
+            chroma = r.ue(); if (chroma == 3) r.u(1)
+            r.ue(); r.ue(); r.u(1)
+            if (r.u(1) == 1) for (i in 0 until if (chroma != 3) 8 else 12) if (r.u(1) == 1) {
+                var last = 8; var next = 8
+                for (j in 0 until if (i < 6) 16 else 64) { if (next != 0) next = (last + r.se() + 256) % 256; last = if (next == 0) last else next }
+            }
+        }
+        r.ue()
+        when (r.ue()) { 0 -> r.ue(); 1 -> { r.u(1); r.se(); r.se(); repeat(r.ue()) { r.se() } } }
+        r.ue(); r.u(1)
+        var w = (r.ue() + 1) * 16
+        val mapUnits = r.ue() + 1
+        val frameOnly = r.u(1)
+        var h = (2 - frameOnly) * mapUnits * 16
+        if (frameOnly == 0) r.u(1)
+        r.u(1)
+        if (r.u(1) == 1) {
+            val l = r.ue(); val rt = r.ue(); val t = r.ue(); val bt = r.ue()
+            val cx = if (chroma == 1 || chroma == 2) 2 else 1
+            val cy = (if (chroma == 1) 2 else 1) * (2 - frameOnly)
+            w -= cx * (l + rt); h -= cy * (t + bt)
+        }
+        return w to h
+    }
+
+    private fun hevcSize(s: ByteArray): Pair<Int, Int> {
+        val r = Bits(s, 16)
+        r.u(4)
+        val maxSub = r.u(3); r.u(1)
+        // profile_tier_level
+        r.u(8); r.u(32); r.u(32); r.u(16); r.u(8) // general profile (88 bits) + level
+        val subProfile = BooleanArray(maxSub); val subLevel = BooleanArray(maxSub)
+        for (i in 0 until maxSub) { subProfile[i] = r.u(1) == 1; subLevel[i] = r.u(1) == 1 }
+        if (maxSub > 0) for (i in maxSub until 8) r.u(2)
+        for (i in 0 until maxSub) { if (subProfile[i]) { r.u(32); r.u(32); r.u(24) }; if (subLevel[i]) r.u(8) }
+        r.ue()
+        val chroma = r.ue(); if (chroma == 3) r.u(1)
+        var w = r.ue(); var h = r.ue()
+        if (r.u(1) == 1) {
+            val l = r.ue(); val rt = r.ue(); val t = r.ue(); val bt = r.ue()
+            val cx = if (chroma == 1 || chroma == 2) 2 else 1
+            val cy = if (chroma == 1) 2 else 1
+            w -= cx * (l + rt); h -= cy * (t + bt)
+        }
+        return w to h
+    }
 
     /** Codec + raw decoder configuration record (avcC/hvcC payload) of a video sequence header. */
     private fun videoConfigPayload(body: ByteArray): Pair<Codec?, ByteArray> {

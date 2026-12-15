@@ -52,18 +52,28 @@ class PresenceHook : BaseHook() {
                     VerifyWatch.count(path)
                     if (VerifyWatch.isVerifyRequest(host, path)) VerifyWatch.onVerifyRequest(host, path)
                     if (netlog && path.startsWith("webcast/room/enter")) dump(param.args, url)
-                    if (path.startsWith("webcast/room/enter") && Prefs.isGhost(null) && Prefs.bool(null, Prefs.KEY_GHOST_LIVE)) {
+                    if (path.startsWith("webcast/room/enter") && !bypass(roomId(param.args, url))) {
                         // Entering a room is what puts me on its viewer list ("X joined"), and it can't be sent
                         // without my identity. So the room is never entered: TikMod's own player shows the stream.
-                        val room = roomId(param.args, url)?.let { MediaContext.room(it) }
-                        if (room != null && com.mts.tikmod.ghost.GhostLaunch.open(room)) {
-                            param.args[i] = BLOCKED
-                            if (seen.add("blocked:$path")) XLog.log("Presence: LIVE opened invisibly (room never entered)")
-                            return
+                        val rid = roomId(param.args, url)
+                        val room = rid?.let { MediaContext.room(it) }
+                        val ask = com.mts.tikmod.ghost.GhostAsk
+                        if (room != null) when {
+                            Prefs.ghostLiveActive(null) -> if (com.mts.tikmod.ghost.GhostLaunch.open(room)) {
+                                param.args[i] = BLOCKED
+                                if (seen.add("blocked:$path")) XLog.log("Presence: LIVE opened invisibly (room never entered)")
+                                return
+                            }
+                            // "Ask every time": hold the entry back until the question is answered.
+                            Prefs.ghostLiveAsk(null) -> when (ask.answered(rid)) {
+                                false -> Unit // asked, "normally": let it in
+                                true -> { param.args[i] = BLOCKED; return } // the player is already opening
+                                null -> { param.args[i] = BLOCKED; ask.ask(room); return }
+                            }
                         }
                     }
                     if (path.startsWith("webcast/room/enter")) roomId(param.args, url)?.let { MediaContext.onRoomEntered(it) }
-                    else if (path.startsWith("webcast/room/leave")) roomId(param.args, url)?.let { MediaContext.onRoomLeft(it) }
+                    else if (path.startsWith("webcast/room/leave")) roomId(param.args, url)?.let { MediaContext.onRoomLeft(it); com.mts.tikmod.ghost.GhostAsk.forget(it) }
                     // TikTok reports a story as watched: that's the story on screen (archived before the report may be blocked).
                     else if (path.startsWith(STORY_VIEW_REPORT)) formField(param.args, url, "story_id")?.let { StoryTracker.onViewed(it) }
                     val rule = matchRule(path) ?: return
@@ -74,6 +84,19 @@ class PresenceHook : BaseHook() {
             XLog.log("Presence: hooked ${cls.name} (${cls.declaredConstructors.size} constructors, netlog=$netlog)")
         }
     }
+
+    /**
+     * "Enter visibly" in the invisible player (to comment or send a gift): that one room, for a short while, is
+     * entered normally instead of being sent back to the player.
+     */
+    private fun bypass(roomId: String?): Boolean = runCatching {
+        Prefs.refreshCache(null, force = true)
+        val v = Prefs.string(null, Prefs.KEY_GHOST_BYPASS)
+        if (v.isBlank()) return@runCatching false
+        val room = v.substringBefore('|'); val until = v.substringAfter('|').toLongOrNull() ?: 0L
+        (System.currentTimeMillis() < until && (room.isBlank() || room == roomId))
+            .also { if (it) XLog.log("Presence: entering room $roomId visibly (asked in the invisible player)") }
+    }.getOrDefault(false)
 
     /** room_id of an enter/leave request: in the form body, or in the query. */
     private fun roomId(args: Array<Any?>, url: String): String? = formField(args, url, "room_id")

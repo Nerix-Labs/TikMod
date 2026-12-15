@@ -2,6 +2,38 @@
 
 All notable changes to TikMod. Versions follow [semantic versioning](https://semver.org).
 
+## 4.15.0 — 2026-12-15
+
+The stable release that follows the 4.11 and 4.12 betas.
+
+### Added
+- **Invisible LIVEs that look like TikTok.** The invisible player now has the host's picture and name, a live
+  viewer count, the pinned title, a comment bar and a gift button. Tap for a clean screen, double-tap for fill / fit,
+  picture-in-picture when leaving, a screenshot button, the host's HD profile picture, and a record button that
+  records the real stream (REC badge while it runs).
+- **Invisible without ghost mode, or ask every time** (Stealth): LIVEs open invisibly with ghost mode, always, or
+  TikTok asks before each LIVE ("invisibly" / "enter normally"). To comment or send a gift, one tap enters the room
+  visibly with the comment already copied (TikTok's chat and gifts only work inside the room).
+- **Watch invisibly from a recording**: every row under "Recording now" has a direct invisible-watch button.
+- **Save button your way** (Media): a separate TikMod button (TikTok's own Save keeps the watermark) or TikMod in
+  place of TikTok's Save. Every save button says which mode it's in, and an on-screen percentage shows the download.
+- **HD profile pictures** (1080×1080): from a profile's share sheet, from the enlarged profile picture, and from the
+  invisible player.
+- **What's new**, redone: the main change up front, cards that open, earlier versions folded underneath.
+- **Gifts that move** in LIVE recordings, and **animations** throughout the app.
+
+### Fixed
+- **Fewer "verify you're not a robot" checks on LIVE.** TikMod's automatic LIVE checks no longer carry your TikTok
+  sign-in (it's used only for a private account, at most once per channel per 15 minutes), a round is never shorter
+  than 4 s per channel, and when TikTok asks for a check TikMod pauses its own checks for 30 minutes (the LIVE tab
+  says so). TikMod never answers, hides or skips a check.
+- **LIVE recordings that came out audio-only**: TikTok sometimes sends its top-quality stream in AV1, which can't go
+  into the MP4. The recorder now detects it and takes the next stream (H.265 / H.264).
+- LIVE recordings: the broadcaster's own stream, full quality; no green / striped picture when a battle starts or
+  ends.
+- **Stop the addiction**: one main switch that really turns everything off, plus breaks.
+- Text no longer runs over a tile's icon with large fonts or long titles; tiles in a row stay the same height.
+
 ## 4.12.0 — 2026-12-13 (Beta)
 
 ### Added

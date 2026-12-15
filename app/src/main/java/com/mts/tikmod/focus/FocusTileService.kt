@@ -16,7 +16,9 @@ class FocusTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        if (Focus.manualOn(this)) Focus.stop(this) else Focus.start(this, 0)
+        // The tile is the main switch: off turns off everything (schedule, bedtime, smart mode included).
+        val st = Focus.state(this)
+        if (st.active || st.paused > 0) Focus.setMaster(this, false) else Focus.start(this, 0)
         refresh()
     }
 
@@ -27,6 +29,7 @@ class FocusTileService : TileService() {
         tile.label = L.t(R.string.focus_title)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             tile.subtitle = when {
+                st.paused > 0 -> L.t(R.string.f4_paused_short, android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date(st.paused)))
                 !st.active -> L.t(R.string.state_off)
                 st.until > 0 -> L.t(R.string.f2_until_short, android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date(st.until)))
                 else -> L.t(R.string.state_on)

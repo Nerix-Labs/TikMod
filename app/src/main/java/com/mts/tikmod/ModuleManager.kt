@@ -33,7 +33,8 @@ object ModuleManager {
             VideoControlHook(),
             FocusHook(),
             PlayerHook(),
-            PrivacyGuardHook()
+            PrivacyGuardHook(),
+            ProfileAvatarHook()
         )
     }
 

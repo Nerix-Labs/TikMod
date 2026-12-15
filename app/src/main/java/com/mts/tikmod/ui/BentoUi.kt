@@ -133,7 +133,8 @@ fun BentoTile(
     val wash by animateFloatAsState(if (dim) 0.03f else if (Neon.isDark) 0.24f else 0.14f, tween(300), label = "wash")
     val edge by animateFloatAsState(if (dim) 0.10f else 0.65f, tween(300), label = "edge")
     Box(
-        modifier.height(height)
+        // At least [height], taller when its text needs it (large font, long titles): text never runs over the icon.
+        modifier.heightIn(min = height).fillMaxHeight()
             .then(if (Neon.glow && !dim) Modifier.shadow(12.dp, shape, clip = false, ambientColor = accent, spotColor = accent) else Modifier)
             .clip(shape)
             .background(cs.surfaceContainerHigh)
@@ -143,9 +144,12 @@ fun BentoTile(
             .pressable(onClick = onClick)
     ) {
         background?.invoke(this)
-        Box(Modifier.fillMaxSize().padding(16.dp), content = content)
+        Box(Modifier.fillMaxWidth().defaultMinSize(minHeight = height).padding(16.dp), content = content)
     }
 }
+
+/** Where a tile's text may start at the highest: under the icon (42dp) with a gap. */
+private val TEXT_TOP = 50.dp
 
 /** Big round icon at the top-start of a tile. */
 @Composable
@@ -169,7 +173,7 @@ private fun TileSwitch(key: String, accent: Color, onChange: (Boolean) -> Unit =
 
 @Composable
 private fun TileText(title: String, value: String, sub: String?, accent: Color, modifier: Modifier = Modifier, light: Boolean = false) {
-    Column(modifier) {
+    Column(modifier.padding(top = TEXT_TOP)) {
         if (value.isNotEmpty()) Text(value, fontSize = 26.sp, fontWeight = FontWeight.Black, letterSpacing = (-0.5).sp, maxLines = 1,
             color = if (light) Color.White else MaterialTheme.colorScheme.onSurface)
         Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -210,7 +214,7 @@ fun BentoGrid(go: (String) -> Unit) {
         val t = rememberInfiniteTransition(label = "rec")
         val pulse by t.animateFloat(0.35f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "p")
         BentoTile(Neon.Pink, Modifier.fillMaxWidth(), height = if (rec.isEmpty()) 130.dp else 150.dp, onClick = { go("live") }) {
-            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically) {
                 Box(contentAlignment = Alignment.Center) {
                     if (rec.isNotEmpty()) Box(Modifier.size(64.dp).clip(CircleShape).background(Neon.Pink.copy(alpha = 0.25f * pulse)))
                     TileIcon(if (rec.isNotEmpty()) Icons.Rounded.FiberManualRecord else Icons.Rounded.Sensors, Neon.Pink)
@@ -234,7 +238,7 @@ fun BentoGrid(go: (String) -> Unit) {
         }
 
         // Stories (covers) | watch history (covers)
-        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
             BentoTile(Neon.Pink, Modifier.weight(1f), height = 210.dp, onClick = { go("stories") }, background = { Mosaic(d.storyThumbs, Neon.Pink) }) {
                 if (d.storyThumbs.isEmpty()) TileIcon(Icons.Rounded.AutoStories, Neon.Pink)
                 if (d.storyDeleted > 0) Text("🗑 ${d.storyDeleted}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White,
@@ -250,7 +254,7 @@ fun BentoGrid(go: (String) -> Unit) {
         }
 
         // Ads blocked (big number) | downloads
-        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
             BentoTile(Neon.Amber, Modifier.weight(1f), onClick = { go("feed") }) {
                 TileIcon(Icons.Rounded.Block, Neon.Amber)
                 Box(Modifier.align(Alignment.TopEnd)) { TileSwitch(Prefs.KEY_REMOVE_ADS, Neon.Amber) }
@@ -264,10 +268,10 @@ fun BentoGrid(go: (String) -> Unit) {
         }
 
         // Dynamic stop (its curve) | chat privacy
-        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
             BentoTile(Neon.Lime, Modifier.weight(1f), onClick = { go("feed") }) {
                 TileIcon(Icons.Rounded.AutoGraph, Neon.Lime)
-                Box(Modifier.align(Alignment.TopEnd)) { TileSwitch(Prefs.KEY_FOCUS_DYNAMIC, Neon.Lime) }
+                Box(Modifier.align(Alignment.TopEnd)) { TileSwitch(Prefs.KEY_FOCUS_DYNAMIC, Neon.Lime) { if (it) Prefs.setBool(ctx, Prefs.KEY_FOCUS_MASTER, true) } }
                 TileText(L.t(R.string.focus_dyn_on), "", L.t(R.string.focus_title), Neon.Lime, Modifier.align(Alignment.BottomStart))
             }
             BentoTile(Neon.Violet, Modifier.weight(1f), onClick = { go("chat") }) {
@@ -284,7 +288,7 @@ fun BentoGrid(go: (String) -> Unit) {
 /** A row of tiles, equal widths. */
 @Composable
 fun TileRow(content: @Composable RowScope.() -> Unit) =
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), content = content)
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp), content = content)
 
 /** A small on/off pill for the tile corner (the whole tile is the switch). */
 @Composable
@@ -307,7 +311,7 @@ fun RowScope.SwitchTile(icon: ImageVector, title: String, key: String, accent: C
     BentoTile(accent, Modifier.weight(1f), height = height, dim = !on, onClick = { on = !on; Prefs.setBool(ctx, key, on); onChange(on) }) {
         TileIcon(icon, if (on) accent else Subtle)
         Box(Modifier.align(Alignment.TopEnd)) { TilePill(on, accent) }
-        Column(Modifier.align(Alignment.BottomStart)) {
+        Column(Modifier.align(Alignment.BottomStart).padding(top = TEXT_TOP)) {
             Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (sub != null) Text(sub, fontSize = 11.5.sp, color = if (on) accent else Subtle, maxLines = 1, overflow = TextOverflow.Ellipsis)
             HudLabel((if (on) "● " else "○ ") + L.t(if (on) R.string.state_on else R.string.state_off), color = if (on) accent else Subtle)
@@ -332,7 +336,7 @@ fun RowScope.CycleTile(icon: ImageVector, title: String, key: String, options: L
                 Box(Modifier.size(if (i == index) 8.dp else 6.dp).clip(CircleShape).background(if (i == index) accent else Subtle.copy(alpha = 0.4f)))
             }
         }
-        Column(Modifier.align(Alignment.BottomStart)) {
+        Column(Modifier.align(Alignment.BottomStart).padding(top = TEXT_TOP)) {
             androidx.compose.animation.AnimatedContent(options[index].second, label = "cycle") { label ->
                 Text(label, fontSize = 20.sp, fontWeight = FontWeight.Black, color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

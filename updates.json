@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "4.15.0",
+      "date": "2026-12-15",
+      "apk": "https://github.com/Nerix-Labs/TikMod/releases/download/v4.15.0/TikMod-4.15.0.apk",
+      "notes": "- Stable release: everything from the 4.11 and 4.12 betas, and more\n- Invisible LIVEs that look like TikTok: host, live viewer count, comment bar, gifts, clean screen, picture-in-picture, screenshot, HD profile picture, record button\n- Invisible without ghost mode, or ask before each LIVE; watch invisibly straight from a recording\n- Save button your way: separate TikMod button or in TikTok's place, with an on-screen percentage\n- HD profile pictures from the profile, the enlarged picture and the player\n- Fewer \"not a robot\" checks: TikMod's LIVE checks no longer use your sign-in and pause when TikTok asks\n- Recordings no longer come out audio-only; real stream, no green screen\n- A new What's new, gifts that move, animations, Stop the addiction fixed\n- Works on TikTok 48.1.4",
+      "size": 32535170,
+      "sha256": "39118c7c8ffaea9d45287b82ff0ea99655ef68b065876b4105a6ebef018bcfa9",
+      "beta": false
+    },
+    {
       "version": "4.12.0",
       "date": "2026-12-13",
       "apk": "https://github.com/Nerix-Labs/TikMod/releases/download/v4.12.0/TikMod-4.12.0.apk",

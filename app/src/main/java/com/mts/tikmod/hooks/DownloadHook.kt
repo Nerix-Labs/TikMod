@@ -33,6 +33,9 @@ class DownloadHook : BaseHook() {
             if (videoClass != null) {
                 val cleanAddr = object : XC_MethodHook() {
                     override fun afterHookedMethod(param: MethodHookParam) {
+                        // Only when TikMod took TikTok's Save button over. As a separate button, TikTok's own
+                        // stays TikTok's: its watermark, its progress.
+                        if (Prefs.getDownloadUiMode(null) != Prefs.DOWNLOAD_UI_MODE_REPLACE) return
                         val video = param.thisObject ?: return
                         val clean = Reflect.get(video, "getDownloadNoWatermarkAddr", "downloadNoWatermarkAddr")
                             ?.takeIf { Reflect.urls(it).isNotEmpty() }
@@ -66,6 +69,17 @@ class DownloadHook : BaseHook() {
             }.getOrDefault(0)
             total += count
             XLog.log("DownloadHook: hooked $count ctor(s) of ${clazz.simpleName}")
+        }
+
+        // A profile's share sheet: its picture can be saved from there.
+        XposedHelpers.findClassIfExists("com.ss.android.ugc.aweme.share.improve.pkg.UserSharePackage", classLoader)?.let { clazz ->
+            runCatching {
+                XposedBridge.hookAllConstructors(clazz, object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        runCatching { MediaContext.onUserSharePackage(param.thisObject) }
+                    }
+                })
+            }
         }
 
         XposedHelpers.findClassIfExists("com.ss.android.ugc.aweme.share.improve.pkg.LiveSharePackage", classLoader)?.let { clazz ->
