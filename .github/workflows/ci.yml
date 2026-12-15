@@ -24,7 +24,7 @@ jobs:
           u = json.load(open("updates.json"))
           for r in u["releases"]:
               assert re.fullmatch(r"\d+\.\d+\.\d+", r["version"]), r
-              assert r["apk"].startswith("https://"), r
+              assert r.get("withdrawn") or r["apk"].startswith("https://"), r  # a withdrawn release has no download
               if "sha256" in r: assert re.fullmatch(r"[0-9a-f]{64}", r["sha256"]), r["version"]
           c = json.load(open("remote.json"))
           assert c["schema"] >= 1
